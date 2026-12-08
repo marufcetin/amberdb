@@ -72,6 +72,21 @@ AmberDB, harici üçüncü parti kütüphanelere bağımlı olmaksızın kendi i
 
 ## 2. Hızlı Başlangıç
 
+### 2.0 Kurulum (CPAN ve Windows)
+
+```bash
+# CPAN üzerinden kurulum (Linux, macOS, Windows Strawberry / MSYS2)
+cpanm AmberDB
+# veya
+cpan AmberDB
+```
+
+Windows ortamında Perl kurulu olmadan doğrudan terminalden çalışmak için [GitHub Releases](https://github.com/marufcetin/amberdb/releases) üzerinden `amberdb-win64.zip` paketini indirip bir dizine (ör. `C:\amberdb`) açabilir ve kullanıcı `PATH` değişkenine ekleyebilirsiniz:
+
+```powershell
+[Environment]::SetEnvironmentVariable("Path", $env:Path + ";C:\amberdb", "User")
+```
+
 ### 2.1 Nesne Oluşturma
 
 ```perl

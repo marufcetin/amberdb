@@ -5,7 +5,7 @@ use warnings;
 use Carp qw(croak cluck);
 use MIME::Base64 qw(encode_base64 decode_base64);
 
-our $VERSION = '5.26.6';
+our $VERSION = '5.26.7';
 my $CREATED  = '2026-09-06';
 
 # Cross-platform 64-bit integer packing:
@@ -20,11 +20,13 @@ sub _pack_ids {
 sub _unpack_ids {
     my ($buf) = @_;
     return () unless defined $buf && length($buf);
+    croak "AmberDB: Invalid ID buffer length" if length($buf) % 8;
     return unpack( "(Q>)*", $buf ) if $HAS_QUAD;
     my @raw = unpack( "(NN)*", $buf );
     my @ids;
     for ( my $i = 0; $i < @raw; $i += 2 ) {
-        push @ids, ( $raw[$i] ? ( $raw[$i] * 4294967296 + $raw[$i + 1] ) : $raw[$i + 1] );
+        croak "AmberDB: ID exceeds 32-bit Perl safe range" if $raw[$i] > 2097151;
+        push @ids, $raw[$i] * 4294967296 + $raw[$i + 1];
     }
     return @ids;
 }
@@ -53,62 +55,57 @@ sub _pack_single_id {
 # =====================================================================
 
 sub _abr_encode_node {
-    my ( $self, $node, $depth ) = @_;
-    die "AmberDB ABR: Max nesting depth exceeded (>32)\n" if ( $depth // 0 ) > 32;
+    my ( $node, $depth ) = @_;
+    die "AmberDB ABR: Max nesting depth exceeded (>32)\n" if $depth > 32;
 
-    if ( !defined $node ) {
-        return "\x00";
-    }
+    return "\x00" unless defined $node;
 
     my $ref = ref($node);
     if ( !$ref ) {
-        my $is_utf8 = utf8::is_utf8($node);
-        my $bytes   = "$node";
-        utf8::encode($bytes) if $is_utf8;
-        return ( $is_utf8 ? "\x02" : "\x01" ) . pack( "N", length($bytes) ) . $bytes;
+        if ( utf8::is_utf8($node) ) {
+            my $bytes = "$node";
+            utf8::encode($bytes);
+            return "\x02" . pack( "N", length($bytes) ) . $bytes;
+        }
+        return "\x01" . pack( "N", length($node) ) . $node;
     }
     elsif ( $ref eq 'ARRAY' ) {
-        my $cnt = scalar @$node;
-        my $out = "\x03" . pack( "n", $cnt );
-        for my $item (@$node) {
-            $out .= $self->_abr_encode_node( $item, ( $depth // 0 ) + 1 );
-        }
-        return $out;
+        my $next_depth = $depth + 1;
+        return "\x03" . pack( "n", scalar @$node ) . join( '', map { _abr_encode_node( $_, $next_depth ) } @$node );
     }
     elsif ( $ref eq 'HASH' ) {
-        my @keys = sort keys %$node;
-        my $cnt  = scalar @keys;
-        my $out  = "\x04" . pack( "n", $cnt );
+        my @keys       = sort keys %$node;
+        my $next_depth = $depth + 1;
+        my @parts      = ( "\x04", pack( "n", scalar @keys ) );
         for my $k (@keys) {
             my $k_bytes = "$k";
-            my $k_utf8  = utf8::is_utf8($k_bytes);
-            utf8::encode($k_bytes) if $k_utf8;
-            $out .= pack( "n", length($k_bytes) ) . $k_bytes;
-            $out .= $self->_abr_encode_node( $node->{$k}, ( $depth // 0 ) + 1 );
+            utf8::encode($k_bytes) if utf8::is_utf8($k_bytes);
+            push @parts, pack( "n", length($k_bytes) ), $k_bytes, _abr_encode_node( $node->{$k}, $next_depth );
         }
-        return $out;
+        return join( '', @parts );
     }
     else {
+        # Non-ARRAY/HASH references (including blessed objects) stringify to raw octets
         my $str = "$node";
         return "\x01" . pack( "N", length($str) ) . $str;
     }
 }
 
 sub _abr_decode_node {
-    my ( $self, $dref, $pref, $depth ) = @_;
-    die "AmberDB ABR: Max nesting depth exceeded (>32)\n" if ( $depth // 0 ) > 32;
+    my ( $dref, $pref, $dlen, $depth ) = @_;
+    die "AmberDB ABR: Max nesting depth exceeded (>32)\n" if $depth > 32;
 
-    return undef if $$pref >= length($$dref);
+    return undef if $$pref >= $dlen;
     my $tag = substr( $$dref, $$pref++, 1 );
     return undef if !defined $tag || $tag eq "\x00";
 
     if ( $tag eq "\x01" || $tag eq "\x02" ) {
         # SCALAR_RAW / SCALAR_UTF8
-        return undef if $$pref + 4 > length($$dref);
+        return undef if $$pref + 4 > $dlen;
         my $len = unpack( "N", substr( $$dref, $$pref, 4 ) );
         $$pref += 4;
         return undef unless defined $len;
-        return undef if $$pref + $len > length($$dref);
+        return undef if $$pref + $len > $dlen;
         my $val = substr( $$dref, $$pref, $len );
         $$pref += $len;
         utf8::decode($val) if $tag eq "\x02";
@@ -116,33 +113,35 @@ sub _abr_decode_node {
     }
     elsif ( $tag eq "\x03" ) {
         # ARRAY
-        return undef if $$pref + 2 > length($$dref);
+        return undef if $$pref + 2 > $dlen;
         my $cnt = unpack( "n", substr( $$dref, $$pref, 2 ) );
         $$pref += 2;
         return undef unless defined $cnt;
+        my $next_depth = $depth + 1;
         my @arr;
         for ( 1 .. $cnt ) {
-            push @arr, $self->_abr_decode_node( $dref, $pref, ( $depth // 0 ) + 1 );
+            push @arr, _abr_decode_node( $dref, $pref, $dlen, $next_depth );
         }
         return \@arr;
     }
     elsif ( $tag eq "\x04" ) {
         # HASH
-        return undef if $$pref + 2 > length($$dref);
+        return undef if $$pref + 2 > $dlen;
         my $cnt = unpack( "n", substr( $$dref, $$pref, 2 ) );
         $$pref += 2;
         return undef unless defined $cnt;
+        my $next_depth = $depth + 1;
         my %h;
         for ( 1 .. $cnt ) {
-            return undef if $$pref + 2 > length($$dref);
+            return undef if $$pref + 2 > $dlen;
             my $klen = unpack( "n", substr( $$dref, $$pref, 2 ) );
             $$pref += 2;
             return undef unless defined $klen;
-            return undef if $$pref + $klen > length($$dref);
+            return undef if $$pref + $klen > $dlen;
             my $k = substr( $$dref, $$pref, $klen );
             $$pref += $klen;
             utf8::decode($k);
-            $h{$k} = $self->_abr_decode_node( $dref, $pref, ( $depth // 0 ) + 1 );
+            $h{$k} = _abr_decode_node( $dref, $pref, $dlen, $next_depth );
         }
         return \%h;
     }
@@ -158,14 +157,29 @@ sub db_encode {
 
     # ROOT CHECK: If single item passed and it is a reference
     if ( @fields == 1 && ref( $fields[0] ) ) {
-        return "\x00ABR\x05\x01" . $self->_abr_encode_node( $fields[0], 0 );
+        return "\x00ABR\x05\x01" . _abr_encode_node( $fields[0], 0 );
     }
 
-    my $out = "\x00ABR\x05\x00" . pack( "n", scalar @fields );
+    my @parts = ( "\x00ABR\x05\x00", pack( "n", scalar @fields ) );
     for my $f (@fields) {
-        $out .= $self->_abr_encode_node( $f, 0 );
+        if ( !defined $f ) {
+            push @parts, "\x00";
+        }
+        elsif ( !ref($f) ) {
+            if ( utf8::is_utf8($f) ) {
+                my $bytes = "$f";
+                utf8::encode($bytes);
+                push @parts, "\x02", pack( "N", length($bytes) ), $bytes;
+            }
+            else {
+                push @parts, "\x01", pack( "N", length($f) ), $f;
+            }
+        }
+        else {
+            push @parts, _abr_encode_node( $f, 0 );
+        }
     }
-    return $out;
+    return join( '', @parts );
 }
 
 # my @fields   = $adb->db_decode($record);
@@ -175,22 +189,52 @@ sub db_decode {
     my ( $self, $record ) = @_;
     return unless defined $record && length $record;
 
+    my $dlen = length($record);
+
     # ABR Binary Check (5-byte magic signature \x00ABR\x05 or \x00ABR\x01)
-    if ( length($record) >= 7 && substr( $record, 0, 4 ) eq "\x00ABR" && ( substr( $record, 4, 1 ) eq "\x05" || substr( $record, 4, 1 ) eq "\x01" ) ) {
+    if ( $dlen >= 7 && substr( $record, 0, 4 ) eq "\x00ABR" && ( substr( $record, 4, 1 ) eq "\x05" || substr( $record, 4, 1 ) eq "\x01" ) ) {
         my $mode = substr( $record, 5, 1 );
         my $pos  = 6;
 
         if ( $mode eq "\x01" ) {
             # Single root reference
-            return $self->_abr_decode_node( \$record, \$pos, 0 );
+            return _abr_decode_node( \$record, \$pos, $dlen, 0 );
         }
         elsif ( $mode eq "\x00" ) {
-            # Multiple fields
+            # Multiple fields (requires 2-byte field count header)
+            return unless $dlen >= 8;
             my $fcnt = unpack( "n", substr( $record, $pos, 2 ) );
             $pos += 2;
             my @fields;
             for ( 1 .. $fcnt ) {
-                push @fields, $self->_abr_decode_node( \$record, \$pos, 0 );
+                if ( $pos < $dlen ) {
+                    my $tag = substr( $record, $pos++, 1 );
+                    if ( $tag eq "\x00" ) {
+                        push @fields, undef;
+                        next;
+                    }
+                    elsif ( $tag eq "\x01" || $tag eq "\x02" ) {
+                        if ( $pos + 4 > $dlen ) {
+                            $pos = $dlen;
+                            push @fields, undef;
+                            next;
+                        }
+                        my $len = unpack( "N", substr( $record, $pos, 4 ) );
+                        $pos += 4;
+                        if ( $pos + $len > $dlen ) {
+                            $pos = $dlen;
+                            push @fields, undef;
+                            next;
+                        }
+                        my $val = substr( $record, $pos, $len );
+                        $pos += $len;
+                        utf8::decode($val) if $tag eq "\x02";
+                        push @fields, $val;
+                        next;
+                    }
+                    $pos--;
+                }
+                push @fields, _abr_decode_node( \$record, \$pos, $dlen, 0 );
             }
             return wantarray ? @fields : ( @fields == 1 ? $fields[0] : \@fields );
         }
@@ -465,7 +509,7 @@ sub key_encode {
 # FORMAT DETECTION & LEGACY DECODING (2003-2026 formats)
 # =====================================================================
 
-sub detect_tsv_format {
+sub detect_tsv {
     my ( $self, $record ) = @_;
     return 'v5' if !defined $record || $record eq '';
 
@@ -707,6 +751,15 @@ sub bin_add {
 
     if ( length($buffer) < 8 ) {
         return _pack_ids( @ids );
+    }
+
+    # Bulk merge fast-path: avoid K * bin_search overhead when adding many IDs
+    my $buf_cnt = int( length($buffer) / 8 );
+    if ( @ids >= 16 && @ids * 12 > $buf_cnt ) {
+        my @all = sort { $a <=> $b } ( _unpack_ids($buffer), @ids );
+        my $prev = -1;
+        @all = grep { my $dup = ($_ == $prev); $prev = $_; !$dup } @all;
+        return _pack_ids( @all );
     }
 
     my @to_add;

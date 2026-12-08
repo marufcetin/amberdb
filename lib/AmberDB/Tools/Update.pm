@@ -10,7 +10,7 @@ use File::Copy qw(move);
 use Cwd qw(abs_path getcwd);
 use version;
 
-our $VERSION = '5.26.6';
+our $VERSION = '5.26.7';
 my $CREATED  = '2018-10-08';
 
 sub new {
@@ -93,7 +93,7 @@ sub update_table {
     $adb->recs_scan( $file_path, sub {
         my ( $k, $v ) = @_;
         $total++;
-        my $fmt = $adb->detect_tsv_format($v);
+        my $fmt = $adb->detect_tsv($v);
         $format_counts{$fmt}++;
 
         my @fields;
@@ -133,7 +133,7 @@ sub update_table {
             my $b_legacy = 0;
             $adb->recs_scan( $cb, sub {
             my ( $k, $v ) = @_;
-                my $fmt = $adb->detect_tsv_format($v);
+                my $fmt = $adb->detect_tsv($v);
                 $b_counts{$fmt}++;
                 my @fields = ( $fmt eq 'v5' ) ? $adb->db_decode($v) : $adb->tsv_decode( $v, $k );
                 $b_legacy++ if $fmt ne 'v5';
@@ -167,7 +167,7 @@ sub update_table {
         $adb->recs_scan( $cfile, sub {
             my ( $ck, $cv ) = @_;
             $c_total++;
-            my $cfmt = $adb->detect_tsv_format($cv);
+            my $cfmt = $adb->detect_tsv($cv);
             if ( $cfmt eq 'v5' ) {
                 $c_current++;
                 push @c_decoded, [ $ck, $adb->db_decode($cv) ];
@@ -712,7 +712,7 @@ sub update_storage {
     my $adb = $self->{_adb};
 
     my $target_dir = $opts{target_dir}
-      || ( $adb ? $adb->path('dbase_dir') : undef )
+      || $adb->path('dbase_dir')
       || $opts{dbase_dir}
       || $opts{dbase};
 

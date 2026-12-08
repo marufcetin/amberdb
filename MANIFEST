@@ -11,9 +11,12 @@ CONTRIBUTING.md
 cpanfile
 docs/_config.yml
 docs/EN.About_AmberDB.md
+docs/EN.AmberDB-Cache_User-Guide.md
 docs/EN.AmberDB-Locale_User-Guide.md
 docs/EN.AmberDB-vs-SQL_User-Guide.md
 docs/EN.AmberDB-vs-SQLite_Benchmark.md
+docs/EN.AmberDB_Guide-CLI.md
+docs/EN.AmberDB_Schema_System.md
 docs/EN.AmberDB_User-Guide.md
 docs/googlee366970b648e66a8.html
 docs/index.md
@@ -27,6 +30,7 @@ lib/AmberDB.pm
 lib/AmberDB/Array.pm
 lib/AmberDB/Base.pm
 lib/AmberDB/Base/Cache.pm
+lib/AmberDB/Base/Connect.pm
 lib/AmberDB/Base/Encoder.pm
 lib/AmberDB/Base/Facet.pm
 lib/AmberDB/Base/Index.pm

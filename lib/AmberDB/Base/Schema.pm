@@ -6,7 +6,7 @@ use Carp qw(croak cluck);
 use File::Spec;
 use parent 'AmberDB::Base';
 
-our $VERSION = '5.26.6';
+our $VERSION = '5.26.7';
 my $CREATED  = '2026-09-06';
 
 # Whitelist of inheritable group-level configuration keys from .dbase to member tables
@@ -417,11 +417,11 @@ sub normalize_blocks {
     # Pipeline Step 1: Global Configuration Inheritance
     # ------------------------------------------------------------------------
     if ( defined $schema->{use_ramdisk} ) {
-        $schema->{use_ramdisk} = $self->_normalize_ramdisk_tier( $schema->{use_ramdisk} );
+        $schema->{use_ramdisk} = $self->normalize_ramdisk_tier( $schema->{use_ramdisk} );
     }
     elsif ( !defined $schema->{use_cache} ) {
         my $global_ram = $self->config('use_ramdisk');
-        $global_ram = $self->_normalize_ramdisk_tier($global_ram);
+        $global_ram = $self->normalize_ramdisk_tier($global_ram);
         $global_ram = 0 if $global_ram == 3;
         $schema->{use_ramdisk} = $global_ram;
     }
@@ -866,7 +866,7 @@ sub table_attr {
     foreach my $key ( keys %attrs ) {
         my $val = $attrs{$key};
         if ( $key eq 'use_ramdisk' ) {
-            $val = $self->_normalize_ramdisk_tier($val);
+            $val = $self->normalize_ramdisk_tier($val);
         }
         $self->{_table}->{$table}->{$key} = $val;
         $needs_path_refresh = 1 if $key =~ /^(year|section|lang|table_dir|use_ramdisk)$/;

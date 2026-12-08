@@ -32,7 +32,7 @@
 
 ### 1. Kurulum
 
-AmberDB'yi CPAN üzerinden kurabilir veya kaynak koddan derleyebilirsiniz:
+AmberDB'yi CPAN üzerinden kurabilir veya Windows'ta bağımsız CLI çalıştırabilirsiniz:
 
 ```bash
 # cpanm ile (Önerilen)
@@ -42,14 +42,10 @@ cpanm AmberDB
 cpan AmberDB
 ```
 
-veya GitHub kaynak kodundan derleyerek:
+Windows üzerinde Perl kurmadan kullanmak için [GitHub Releases](https://github.com/marufcetin/amberdb/releases) sayfasından `amberdb-win64.zip` paketini indirip (ör. `C:\amberdb`) `PATH`'e ekleyin:
 
-```bash
-git clone https://github.com/marufcetin/amberdb.git
-cd amberdb
-perl Makefile.PL
-make test
-make install
+```powershell
+[Environment]::SetEnvironmentVariable("Path", $env:Path + ";C:\amberdb", "User")
 ```
 
 ---

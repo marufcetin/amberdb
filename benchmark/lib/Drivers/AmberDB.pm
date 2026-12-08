@@ -112,7 +112,7 @@ sub complex_query {
     my ($self, $criteria) = @_;
     my $adb = $self->{adb};
 
-    # indexli veya indexsiz aramayı motor yapacak
+    # The search engine will perform the search, whether indexed or unindexed.
     my %filter;
     $filter{3} = $criteria->{director_id} if defined $criteria->{director_id};
     $filter{7} = $criteria->{genre_id}    if defined $criteria->{genre_id};
@@ -133,7 +133,7 @@ sub query_director_year {
     my ($self, $dir_id, $year_min, $year_max) = @_;
     my $adb = $self->{adb};
 
-    # indexli veya indexsiz aramayı motor yapacak
+    # The search engine will perform the search, whether indexed or unindexed.
     my @years = ($year_min .. $year_max);
     my $res = $adb->field_filter( 'movies', {
         type   => 'and',
@@ -173,13 +173,7 @@ sub get_disk_size_mb {
 sub finish_write {
     my ($self) = @_;
     my $adb = delete $self->{adb};
-    if ($adb && $adb->can('table_close')) {
-        eval { $adb->table_close('movies'); };
-        eval { $adb->table_close('director'); };
-        eval { $adb->table_close('actor'); };
-        eval { $adb->table_close('language'); };
-        eval { $adb->table_close('genres'); };
-    }
+    $adb->close_all();
 }
 
 sub open_for_read {
@@ -206,11 +200,6 @@ sub open_for_read {
             },
             match_block  => [ 3, 4, 5, 7, 8 ],
             search_block => [ 2, 3, 4, 5 ],
-        });
-    }
-    else {
-        $adb->table_attr( 'movies', {
-            record_index => 1,
         });
     }
 

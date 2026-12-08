@@ -7,6 +7,7 @@ use lib "$Bin/../lib", 'lib';
 my @modules = qw(
     AmberDB
     AmberDB::Base
+    AmberDB::Base::Connect
     AmberDB::Base::Schema
     AmberDB::Base::Encoder
     AmberDB::Base::Index

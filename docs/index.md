@@ -19,6 +19,9 @@
 | :--- | :--- | :--- |
 | **About AmberDB** | Architecture overview, design philosophy, why AmberDB, and core capabilities. | [Read About AmberDB](EN.About_AmberDB.html) |
 | **Tutorial & Developer Guide** | Comprehensive manual covering CRUD operations, schemas, transactions, indexing, search, and best practices. | [Open Developer Guide](EN.AmberDB_User-Guide.html) |
+| **Cache & Staging Buffer Guide** | In-memory L1 process cache (`get_cache` / `set_cache`), internal `_cache` namespaces, and disk staging buffers (`buffer_*`). | [Open Cache Guide](EN.AmberDB-Cache_User-Guide.html) |
+| **Schema System Guide** | `.table` block definitions, 9 canonical field types, `.dbase` inheritance, hash inflate/deflate, and `use_simple`. | [Open Schema Guide](EN.AmberDB_Schema_System.html) |
+| **CLI Administration Guide** | Stateless and 4-digit token sessions, `connect.pl` user management, queries, backup, and maintenance commands. | [Open CLI Guide](EN.AmberDB_Guide-CLI.html) |
 | **AmberDB for SQL Developers** | Practical migration guide with side-by-side SQL vs. AmberDB code equivalents, relations without JOINs, and cheat sheet. | [Open SQL Guide](EN.AmberDB-vs-SQL_User-Guide.html) |
 | **Large-Scale Benchmark Report (600K Movies)** | Extensive benchmark on 600,000 real IMDb records: AmberDB vs SQLite 3 deep pagination, multi-field filtering, search, and point reads. | [Read Benchmark Report](EN.AmberDB-vs-SQLite_Benchmark.html) |
 | **AmberDB::Locale Guide** | Multilingual (10 languages with Global Base default) string processing, locale-aware case folding, accent/circumflex unfolding, and collation. | [Open Locale Guide](EN.AmberDB-Locale_User-Guide.html) |
@@ -32,7 +35,7 @@
 
 ### 1. Installation
 
-Install AmberDB via CPAN or build from source:
+Install AmberDB via CPAN or use the standalone Windows CLI:
 
 ```bash
 # Via cpanm (Recommended)
@@ -42,14 +45,10 @@ cpanm AmberDB
 cpan AmberDB
 ```
 
-Or install from GitHub source:
+On Windows without Perl installed, download `amberdb-win64.zip` from [GitHub Releases](https://github.com/marufcetin/amberdb/releases), extract it (e.g. `C:\amberdb`), and add it to your `PATH`:
 
-```bash
-git clone https://github.com/marufcetin/amberdb.git
-cd amberdb
-perl Makefile.PL
-make test
-make install
+```powershell
+[Environment]::SetEnvironmentVariable("Path", $env:Path + ";C:\amberdb", "User")
 ```
 
 ---

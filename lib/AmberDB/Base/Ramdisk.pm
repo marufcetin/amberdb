@@ -6,7 +6,7 @@ use Carp qw(croak cluck);
 use Cwd qw(abs_path);
 use Digest::MD5 qw(md5_hex);
 
-our $VERSION = '5.26.6';
+our $VERSION = '5.26.7';
 my $CREATED  = '2026-08-11';
 
 our %RAMDISK_TIERS = (
@@ -52,7 +52,7 @@ our %RM_DIR = (
 	macos   => "/Volumes",
 );
 
-sub _normalize_ramdisk_tier {
+sub normalize_ramdisk_tier {
     my ( $self, $val ) = @_;
     return 0 unless defined $val && length $val;
     my $key = lc("$val");
@@ -461,7 +461,7 @@ sub ramdisk_file_for {
 # Checks TTL expiration on ramdisk file.
 # Strictly evaluated ONLY for Tier 3 (use_ramdisk => 3). Tiers 1 and 2 never expire.
 # Unlinks expired file and returns 0.
-sub _check_ramdisk_ttl {
+sub check_ramdisk_ttl {
     my ( $self, $tableid, $file_path ) = @_;
     return 1 unless -e $file_path;
 
@@ -512,7 +512,7 @@ sub ramdisk_ensure {
     if ( $use_ramdisk == 3 ) {
         my $db_ext = $self->{db_ext} // 'db';
         my $ram_db = "$ramdisk_path.$db_ext";
-        $self->_check_ramdisk_ttl( $tableid, $ram_db );
+        $self->check_ramdisk_ttl( $tableid, $ram_db );
         delete $RAMDISK_ENSURING{$tableid};
         return $ramdisk_path;
     }
@@ -569,7 +569,7 @@ sub ramdisk_read {
     my $ramdisk_file = $self->ramdisk_file_for( $tableid, $key, $type ) or return;
     return unless -e $ramdisk_file;
 
-    return unless $self->_check_ramdisk_ttl( $tableid, $ramdisk_file );
+    return unless $self->check_ramdisk_ttl( $tableid, $ramdisk_file );
 
     my $res = $self->recs_get( $ramdisk_file, $key );
     return unless $res && defined $res->{$key} && $res->{$key} ne '';
@@ -1062,6 +1062,49 @@ sub del_shmem {
     my $file = "$shm_dir/$key.shm";
     return unlink $file if -e $file;
     return 0;
+}
+
+# Automatically invalidates/truncates child volatile RAM-disk tables
+# when their parent_table receives writes or deletes.
+# ------------------------------------------------
+sub invalidate_child_ramdisk_tables {
+    my ( $self, $parent_table ) = @_;
+    return unless $parent_table;
+
+    my %children;
+
+    # 1. Check loaded schemas in memory
+    if ( $self->{_table} && ref( $self->{_table} ) eq 'HASH' ) {
+        for my $tbl ( keys %{ $self->{_table} } ) {
+            my $info = $self->{_table}{$tbl};
+            if ( $info && ( $info->{parent_table} // '' ) eq $parent_table && ( $info->{use_ramdisk} // 0 ) == 3 ) {
+                $children{$tbl} = 1;
+            }
+        }
+    }
+
+    # 2. Check schema directory for any *.table with parent_table
+    my $schema_dir = $self->path('schema_dir');
+    if ( $schema_dir && -d $schema_dir ) {
+        if ( opendir( my $dh, $schema_dir ) ) {
+            while ( my $file = readdir($dh) ) {
+                next unless $file =~ /^([a-zA-Z0-9_]+)\.table$/;
+                my $tbl = $1;
+                next if $tbl eq $parent_table;
+                next if exists $children{$tbl};
+                my $info = $self->table_info($tbl);
+                if ( $info && ( $info->{parent_table} // '' ) eq $parent_table && ( $info->{use_ramdisk} // 0 ) == 3 ) {
+                    $children{$tbl} = 1;
+                }
+            }
+            closedir($dh);
+        }
+    }
+
+    for my $child_table ( keys %children ) {
+        $self->table_truncate($child_table);
+    }
+    return scalar keys %children;
 }
 
 1;

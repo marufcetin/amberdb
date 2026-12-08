@@ -1,5 +1,28 @@
 Revision history for AmberDB
 
+5.26.7  2026-12-08
+        - [CONNECTION & CLI AUTHENTICATION HARDENING (AmberDB::Base::Connect)]
+          * Extracted connection profile, session, password hashing, and user management methods from AmberDB::Base into dedicated AmberDB::Base::Connect module (registered in AmberDB, t/00-load.t, and MANIFEST).
+          * Upgraded hash_password() to 100,000-round PBKDF2-HMAC-SHA256 with 128-bit CSPRNG hex salts, constant-time hash comparison (_ct_eq), and transparent auto-upgrade of legacy sha256$ shadows upon login.
+          * Replaced rand() in salt and 4-digit CLI session token generation with cross-platform CSPRNG (_random_bytes / _random_int using /dev/urandom on POSIX/MSYS2 and Win32::API RtlGenRandom on MSWin32).
+          * Migrated connect.pl and CLI session files (cli_*, sess_*) to pure JSON (JSON::PP) with 0600 permissions, eliminating Perl do $file execution across Connect.pm, Base.pm, and bin/amberdb_cli.pl.
+
+        - [ID RANGE SAFETY & BINARY ENCODER OPTIMIZATIONS]
+          * Updated AmberDB::id_check() in standard mode to strip non-ASCII digits and leading zeros, and enforce platform-aware numeric upper bounds (2^63-1 on 64-bit Perl, 2^53-1 on 32-bit Perl) via $AmberDB::Base::Encoder::HAS_QUAD.
+          * Kept zero-overhead C-level packing in _pack_ids() / _pack_single_id() while preserving 8-byte alignment and 32-bit safe-range guards in _unpack_ids().
+          * Optimized db_encode() / db_decode() with direct internal _abr_encode_node() / _abr_decode_node() helpers and inline scalar fast-paths, and fixed truncated 7-byte ABR mode 0x00 header handling in db_decode().
+          * Added bulk merge fast-path in bin_add() for multi-ID batches, avoiding repeated binary search overhead.
+
+        - [CORE LAYER MODULARIZATION & CLEANUPS]
+          * Moved invalidate_child_ramdisk_tables() from AmberDB.pm into AmberDB::Base::Ramdisk.
+          * Moved resolve_block_idx(), normalize_range_opts(), range_slice(), and filter_ids_by_range() from AmberDB.pm into AmberDB::Base::Index.
+          * Standardized public helper names across internal callers (normalize_ramdisk_tier in Schema.pm/Base.pm, detect_tsv in Tools/Update.pm) and simplified Date.pm instance checks.
+
+        - [DOCUMENTATION & TEST SUITE]
+          * Rewrote README.md to focus on application-level capabilities, adding AJAX autocomplete, faceted filtering, Hot/Cold ranking, Locale, and CLI highlights, and aligned field_filter and daemon CLI examples.
+          * Added docs/EN.AmberDB-Cache_User-Guide.md covering L1 in-memory cache and disk staging buffers; rewrote docs/EN.AmberDB_Schema_System.md and docs/EN.AmberDB_Guide-CLI.md as standalone guides; updated installation sections across EN/TR guides and MANIFEST.
+          * Expanded t/amberdb_index.t, t/amberdb_connect_lifecycle.t, t/amberdb_escape_encode.t, t/amberdb_bin_ops.t, and t/amberdb_cli.t.
+
 5.26.6  2026-11-13
         - [SHARED MASTER ENGINE & REQUEST-SCOPED SESSION SUPPORT (srv)]
           * Added 'srv' / '_srv' constructor option and srv() accessor in AmberDB.pm to support request-scoped AmberDB sessions backed by a persistent master engine.

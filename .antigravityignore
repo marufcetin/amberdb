@@ -1,0 +1,10 @@
+blib/
+_build/
+cover_db/
+nytprof/
+dbstore/
+dbstore_test/
+*.bak
+*.swp
+*.tmp
+*~

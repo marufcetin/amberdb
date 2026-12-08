@@ -72,6 +72,21 @@ AmberDB is self-contained and does not rely on heavy external dependencies:
 
 ## 2. Quick Start
 
+### 2.0 Installation (CPAN & Windows)
+
+```bash
+# Install via CPAN (Linux, macOS, Windows Strawberry / MSYS2)
+cpanm AmberDB
+# or
+cpan AmberDB
+```
+
+For Windows users who want to manage AmberDB databases without installing Perl, download `amberdb-win64.zip` from [GitHub Releases](https://github.com/marufcetin/amberdb/releases), extract it (e.g. `C:\amberdb`), and add it to your `PATH`:
+
+```powershell
+[Environment]::SetEnvironmentVariable("Path", $env:Path + ";C:\amberdb", "User")
+```
+
 ### 2.1 Instantiating the Database Object
 
 ```perl
