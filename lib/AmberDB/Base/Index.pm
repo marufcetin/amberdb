@@ -546,6 +546,25 @@ sub match_modify {
     $self->table_close($field_path);
 }
 
+sub _resolve_rdbm_val {
+    my ( $val, $rdbm_map, $disp ) = @_;
+    return '' unless defined $val && $val ne '';
+    return $val unless $rdbm_map;
+    if ( index($val, ',') < 0 && index($val, ';') < 0 ) {
+        my $tr = $rdbm_map->{$val};
+        return $tr ? ( $tr->[$disp] // '' ) : '';
+    }
+    my @parts;
+    for my $sid ( split /[,;]/, $val ) {
+        $sid =~ s/^\s+|\s+$//g if index($sid, ' ') >= 0;
+        if ( my $tr = $rdbm_map->{$sid} ) {
+            my $name = $tr->[$disp];
+            push @parts, $name if defined $name && length($name);
+        }
+    }
+    return join( ' ', @parts );
+}
+
 sub search_add {
 
     my ( $self, $table_path, $table_info, $tableid, $records, $tier ) = @_;
@@ -596,28 +615,19 @@ sub search_add {
     # 3. Tokenize words with in-memory lookup
     my %word_acc;
     foreach my $blk ( @{ $table_info->{search_block} } ) {
-        my $real_blk = ref($blk) eq 'ARRAY' ? $blk->[0] : $blk;
+        my $real_blk  = ref($blk) eq 'ARRAY' ? $blk->[0] : $blk;
         my $rdbm_info = $rdbm_blocks{$real_blk};
+        my $blk_pfx   = "$pfx$real_blk:";
+        my $rdbm_map  = $rdbm_info ? $rdbm_recs{ $rdbm_info->{table} } : undef;
+        my $disp      = $rdbm_info ? $rdbm_info->{display} : 1;
 
         foreach my $rec (@$records) {
             my $rid = $rec->[0];
-            my $val = $rec->[$real_blk];
-            if ( $rdbm_info && defined $val && $val ne '' ) {
-                my $target_table = $rdbm_info->{table};
-                my $disp         = $rdbm_info->{display};
-                my @parts;
-                for my $sid ( split /[,;]/, $val ) {
-                    $sid =~ s/^\s+|\s+$//g;
-                    if ( my $target_rec = $rdbm_recs{$target_table}->{$sid} ) {
-                        my $name = $target_rec->[$disp];
-                        push @parts, $name if defined $name && length($name);
-                    }
-                }
-                $val = join( ' ', @parts );
-            }
-            next unless defined $val && $val ne '';
-            my %words = $self->get_words( $val, "write", $tableid );
-            push @{ $word_acc{"$pfx$real_blk:$_"} }, $rid for keys %words;
+            my $val = _resolve_rdbm_val( $rec->[$real_blk], $rdbm_map, $disp );
+            next unless length($val);
+
+            my $words = $self->get_words( $val, "write", $tableid );
+            push @{ $word_acc{"$blk_pfx$_"} }, $rid for keys %$words;
         }
     }
 
@@ -688,31 +698,21 @@ sub search_del {
 
     # 3. Tokenize words with in-memory lookup
     my %word_acc;
+    my @tier_pfxs = map { defined $_ && $_ =~ /^[AB]$/i ? uc("$_") . ":" : "" } @tiers;
     foreach my $blk ( @{ $table_info->{search_block} } ) {
-        my $real_blk = ref($blk) eq 'ARRAY' ? $blk->[0] : $blk;
+        my $real_blk  = ref($blk) eq 'ARRAY' ? $blk->[0] : $blk;
         my $rdbm_info = $rdbm_blocks{$real_blk};
+        my $rdbm_map  = $rdbm_info ? $rdbm_recs{ $rdbm_info->{table} } : undef;
+        my $disp      = $rdbm_info ? $rdbm_info->{display} : 1;
 
         foreach my $rec (@$records) {
             my $rid = $rec->[0];
-            my $val = $rec->[$real_blk];
-            if ( $rdbm_info && defined $val && $val ne '' ) {
-                my $target_table = $rdbm_info->{table};
-                my $disp         = $rdbm_info->{display};
-                my @parts;
-                for my $sid ( split /[,;]/, $val ) {
-                    $sid =~ s/^\s+|\s+$//g;
-                    if ( my $target_rec = $rdbm_recs{$target_table}->{$sid} ) {
-                        my $name = $target_rec->[$disp];
-                        push @parts, $name if defined $name && length($name);
-                    }
-                }
-                $val = join( ' ', @parts );
-            }
-            next unless defined $val && $val ne '';
-            my %words = $self->get_words( $val, "write", $tableid );
-            for my $t (@tiers) {
-                my $pfx = defined $t && $t =~ /^[AB]$/i ? uc("$t") . ":" : "";
-                push @{ $word_acc{"$pfx$real_blk:$_"} }, $rid for keys %words;
+            my $val = _resolve_rdbm_val( $rec->[$real_blk], $rdbm_map, $disp );
+            next unless length($val);
+            my $words = $self->get_words( $val, "write", $tableid );
+            for my $tp (@tier_pfxs) {
+                my $blk_pfx = "$tp$real_blk:";
+                push @{ $word_acc{"$blk_pfx$_"} }, $rid for keys %$words;
             }
         }
     }
@@ -768,19 +768,20 @@ sub search_modify {
         }
     }
 
-    # 2. Collect unique foreign IDs across old and new records
+    # 2. Collect unique foreign IDs only for changed blocks
     my ( %foreign_ids, %rdbm_recs );
     if ( %rdbm_blocks ) {
         for my $pair (@$pairs) {
             my ( undef, $old_rec, $new_rec ) = @$pair;
-            for my $rec ( $old_rec, $new_rec ) {
-                next unless ref($rec) eq 'ARRAY';
-                for my $real_blk ( keys %rdbm_blocks ) {
-                    my $val = $rec->[$real_blk];
-                    next unless defined $val && $val ne '';
-                    my $target_table = $rdbm_blocks{$real_blk}->{table};
+            for my $real_blk ( keys %rdbm_blocks ) {
+                my $ov = ( ref($old_rec) eq 'ARRAY' && defined $old_rec->[$real_blk] ) ? $old_rec->[$real_blk] : '';
+                my $nv = ( ref($new_rec) eq 'ARRAY' && defined $new_rec->[$real_blk] ) ? $new_rec->[$real_blk] : '';
+                next if $ov eq $nv;
+                my $target_table = $rdbm_blocks{$real_blk}->{table};
+                for my $val ( $ov, $nv ) {
+                    next unless length($val);
                     for my $id ( split /[,;]/, $val ) {
-                        $id =~ s/^\s+|\s+$//g;
+                        $id =~ s/^\s+|\s+$//g if index($id, ' ') >= 0;
                         $foreign_ids{$target_table}->{$id} = 1 if $id =~ /^\d+$/;
                     }
                 }
@@ -794,47 +795,33 @@ sub search_modify {
         }
     }
 
-    my $resolve_val = sub {
-        my ( $rec, $real_blk ) = @_;
-        my $val = $rec->[$real_blk];
-        if ( my $rdbm_info = $rdbm_blocks{$real_blk} ) {
-            if ( defined $val && $val ne '' ) {
-                my $target_table = $rdbm_info->{table};
-                my $disp         = $rdbm_info->{display};
-                my @parts;
-                for my $sid ( split /[,;]/, $val ) {
-                    $sid =~ s/^\s+|\s+$//g;
-                    if ( my $target_rec = $rdbm_recs{$target_table}->{$sid} ) {
-                        my $name = $target_rec->[$disp];
-                        push @parts, $name if defined $name && length($name);
-                    }
-                }
-                $val = join( ' ', @parts );
-            }
-        }
-        return $val // '';
-    };
-
     my ( %del_acc, %add_acc );
 
     foreach my $blk ( @{ $table_info->{search_block} } ) {
-        my $real_blk = ref($blk) eq 'ARRAY' ? $blk->[0] : $blk;
+        my $real_blk  = ref($blk) eq 'ARRAY' ? $blk->[0] : $blk;
+        my $rdbm_info = $rdbm_blocks{$real_blk};
+        my $rdbm_map  = $rdbm_info ? $rdbm_recs{ $rdbm_info->{table} } : undef;
+        my $disp      = $rdbm_info ? $rdbm_info->{display} : 1;
+        my $blk_pfx   = "$pfx$real_blk:";
 
         foreach my $pair (@$pairs) {
             my ( $rid, $old_rec, $new_rec ) = @$pair;
-            my $old_val = $resolve_val->( $old_rec, $real_blk );
-            my $new_val = $resolve_val->( $new_rec, $real_blk );
+            my $old_raw = defined $old_rec->[$real_blk] ? $old_rec->[$real_blk] : '';
+            my $new_raw = defined $new_rec->[$real_blk] ? $new_rec->[$real_blk] : '';
+            next if $old_raw eq $new_raw;
+
+            my $old_val = _resolve_rdbm_val( $old_raw, $rdbm_map, $disp );
+            my $new_val = _resolve_rdbm_val( $new_raw, $rdbm_map, $disp );
             next if $old_val eq $new_val;
 
-            my %old_words = $self->get_words( $old_val, "write", $tableid );
-            my %new_words = $self->get_words( $new_val, "write", $tableid );
+            my $old_words = length($old_val) ? $self->get_words( $old_val, "write", $tableid ) : {};
+            my $new_words = length($new_val) ? $self->get_words( $new_val, "write", $tableid ) : {};
 
-            my %diff;
-            $diff{$_} = 1 for keys %old_words;
-            for my $w ( keys %new_words ) { $diff{$w} = exists $diff{$w} ? 2 : 3 }
-            for my $w ( keys %diff ) {
-                if    ( $diff{$w} == 1 ) { push @{ $del_acc{"$pfx$real_blk:$w"} }, $rid }
-                elsif ( $diff{$w} == 3 ) { push @{ $add_acc{"$pfx$real_blk:$w"} }, $rid }
+            for my $w ( keys %$old_words ) {
+                push @{ $del_acc{"$blk_pfx$w"} }, $rid unless exists $new_words->{$w};
+            }
+            for my $w ( keys %$new_words ) {
+                push @{ $add_acc{"$blk_pfx$w"} }, $rid unless exists $old_words->{$w};
             }
         }
     }
@@ -1909,7 +1896,7 @@ sub sort_by_block_records {
 }
 
 # ------------------------------------------------
-# Autocomplete / Suggest Index Lifecycle Methods (.ajw, .ajn)
+# Autocomplete / Suggest Index Lifecycle Methods (.ajx)
 # ------------------------------------------------
 
 sub _extract_suggest_sentences {
@@ -2109,29 +2096,19 @@ sub suggest_add {
     my ( $word_freq, $transitions ) = $self->_extract_words_and_transitions( @all_sentences );
     return unless %$word_freq;
 
-    my $ajw_path = "${table_path}.ajw";
-    my $ajn_path = "${table_path}.ajn";
+    my $ajx_path = "${table_path}.ajx";
 
-    # Open .ajw and .ajn for writing
-    my $ajw_opened = 0;
-    if ( !$self->{_db}->{$ajw_path} ) {
-        $self->table_write($ajw_path) or do {
-            $self->transact_error( $ajw_path, "cannot open .ajw" );
+    # Open .ajx for writing
+    my $ajx_opened = 0;
+    if ( !$self->{_db}->{$ajx_path} ) {
+        $self->table_write($ajx_path) or do {
+            $self->transact_error( $ajx_path, "cannot open .ajx" );
             return;
         };
-        $ajw_opened = 1;
-    }
-    my $ajn_opened = 0;
-    if ( !$self->{_db}->{$ajn_path} ) {
-        $self->table_write($ajn_path) or do {
-            $self->table_close($ajw_path) if $ajw_opened;
-            $self->transact_error( $ajn_path, "cannot open .ajn" );
-            return;
-        };
-        $ajn_opened = 1;
+        $ajx_opened = 1;
     }
 
-    # 4. Update .ajw (Word prefix index, max 10 per prefix)
+    # 4. Prepare w:* prefix keys (Word prefix index, max 10 per prefix)
     my %prefixes_to_update;
     for my $norm ( keys %$word_freq ) {
         my $disp = $word_freq->{$norm}{disp};
@@ -2151,13 +2128,16 @@ sub suggest_add {
         }
     }
 
-    my @pfx_keys = keys %prefixes_to_update;
-    my $existing_ajw = @pfx_keys ? $self->recs_get( $ajw_path, @pfx_keys ) : {};
-    my @ajw_to_put;
+    my @pfx_keys     = keys %prefixes_to_update;
+    my @norm1_keys   = keys %$transitions;
+    my @fetch_keys   = ( ( map { "w:$_" } @pfx_keys ), ( map { "n:$_" } @norm1_keys ) );
+    my $existing_ajx = @fetch_keys ? $self->recs_get( $ajx_path, @fetch_keys ) : {};
+    my @ajx_to_put;
 
     for my $pfx (@pfx_keys) {
+        my $db_key = "w:$pfx";
         my %merged;
-        if ( my $raw = $existing_ajw->{$pfx} ) {
+        if ( my $raw = $existing_ajx->{$db_key} ) {
             my $old_items = $self->db_decode($raw);
             if ( ref($old_items) eq 'ARRAY' ) {
                 for my $it (@$old_items) {
@@ -2182,18 +2162,14 @@ sub suggest_add {
         } keys %merged;
         @sorted = @sorted[0 .. 9] if @sorted > 10;
         my @payload = map { $merged{$_} } @sorted;
-        push @ajw_to_put, [ $pfx, $self->db_encode(\@payload) ];
+        push @ajx_to_put, [ $db_key, $self->db_encode(\@payload) ];
     }
-    $self->recs_put( [ $ajw_path, $tableid ], @ajw_to_put ) if @ajw_to_put;
 
-    # 5. Update .ajn (Next word transitions, unlimited / up to 300)
-    my @norm1_keys = keys %$transitions;
-    my $existing_ajn = @norm1_keys ? $self->recs_get( $ajn_path, @norm1_keys ) : {};
-    my @ajn_to_put;
-
+    # 5. Prepare n:* transition keys (Next word transitions, up to 300)
     for my $norm1 (@norm1_keys) {
+        my $db_key = "n:$norm1";
         my %merged;
-        if ( my $raw = $existing_ajn->{$norm1} ) {
+        if ( my $raw = $existing_ajx->{$db_key} ) {
             my $old_items = $self->db_decode($raw);
             if ( ref($old_items) eq 'ARRAY' ) {
                 for my $it (@$old_items) {
@@ -2220,15 +2196,13 @@ sub suggest_add {
         my @payload = map {
             [ $merged{$_}{disp}, $merged{$_}{cnt}, $_ ]
         } @sorted;
-        push @ajn_to_put, [ $norm1, $self->db_encode(\@payload) ];
+        push @ajx_to_put, [ $db_key, $self->db_encode(\@payload) ];
     }
-    $self->recs_put( [ $ajn_path, $tableid ], @ajn_to_put ) if @ajn_to_put;
 
-    if ($ajw_opened) {
-        $self->table_close($ajw_path);
-    }
-    if ($ajn_opened) {
-        $self->table_close($ajn_path);
+    $self->recs_put( [ $ajx_path, $tableid ], @ajx_to_put ) if @ajx_to_put;
+
+    if ($ajx_opened) {
+        $self->table_close($ajx_path);
     }
 
     return 1;

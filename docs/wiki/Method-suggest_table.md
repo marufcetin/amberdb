@@ -12,7 +12,7 @@
 
 `suggest_table()` is a high-performance, microsecond-latency query suggestion method designed for instant search bars, autocomplete inputs, and Ajax typeahead dropdown widgets.
 
-Utilizing the precomputed `.ajw` (Word Prefix Index) and `.ajn` (Next Word Transition Index) database tables, it delivers single-word prefix completions, multi-word n-gram transitions, and chained phrase suggestions.
+Utilizing the unified `.ajx` suggestion database (`w:*` word prefix keys and `n:*` next-word transition keys), it delivers single-word prefix completions, multi-word n-gram transitions, and chained phrase suggestions.
 
 ---
 
@@ -24,7 +24,7 @@ my @suggestions = $adb->suggest_table($table_name, $query, [%options]);
 
 ### Parameters
 - `$table_name` *(required)*: Target database table name.
-- `$query` *(required)*: The search string typed by the user (e.g. `"sek"`, `"orhan "`, `"orhan pamuk m"`).
+- `$query` *(required)*: The search string typed by the user (e.g. `"mun"`, `"george "`, `"george orwell a"`).
 - `%options` *(optional)*:
   - `limit => $int`: Maximum number of suggested completions to return (default: `10`).
 
@@ -40,15 +40,15 @@ my @suggestions = $adb->suggest_table($table_name, $query, [%options]);
 
 ## 4. Operational Mechanics
 
-1. **Single-Word Queries (e.g. `"sek"` or `"şek"`):**
-   - Performs a 2-to-12 character prefix lookup against the `.ajw` database.
-   - Evaluates both native Unicode and 7-bit ASCII-folded variants (matching `"şeker"` instantly).
-2. **Trailing-Space Queries (e.g. `"orhan "`):**
-   - Takes the preceding word (`"orhan"`) and queries `.ajn` for top successive words (`"pamuk"`, `"kemal"`).
-   - Generates multi-word completions such as `"orhan pamuk"`.
-3. **Chained Multi-Word Queries (e.g. `"orhan pamuk m"`):**
-   - Preserves earlier tokens (`"orhan pamuk"`) and matches the trailing prefix (`"m"`) against words that legitimately follow `"pamuk"` in the corpus.
-   - Predicts and returns `"orhan pamuk masumiyet"`.
+1. **Single-Word Queries (e.g. `"mun"` or `"mün"`):**
+   - Performs a 2-to-12 character prefix lookup against `w:<prefix>` keys in `.ajx`.
+   - Evaluates both native Unicode and 7-bit ASCII-folded variants (matching `"münchen"` or `"café"` from `"caf"` instantly).
+2. **Trailing-Space Queries (e.g. `"george "`):**
+   - Takes the preceding word (`"george"`) and queries `n:george` in `.ajx` for top successive words (`"orwell"`, `"eliot"`).
+   - Generates multi-word completions such as `"george orwell"`.
+3. **Chained Multi-Word Queries (e.g. `"george orwell a"`):**
+   - Preserves earlier tokens (`"george orwell"`) and matches the trailing prefix (`"a"`) against words in `n:orwell` that legitimately follow `"orwell"` in the corpus.
+   - Predicts and returns `"george orwell animal"`.
 
 ---
 
@@ -75,7 +75,7 @@ my @list4 = $adb->suggest_table("catalog_books", "dosto", limit => 5);
 
 ## 6. Big-O Complexity & Performance
 
-- **Time Complexity:** $O(1)$ direct hash lookups against `.ajw` and `.ajn`.
+- **Time Complexity:** $O(1)$ direct hash lookups against `.ajx` (`w:*` and `n:*`).
 - **Latency:** When RAM-Disk is enabled, typical response latency is **0.2 - 0.8 ms**.
 
 ---
@@ -83,7 +83,6 @@ my @list4 = $adb->suggest_table("catalog_books", "dosto", limit => 5);
 ## 7. Related Topics & See Also
 
 - [Concept: Ajax Query Suggestion Engine](Concept-Query-Suggestion-Ajax)
-- [File: .ajw (Word Prefix Index)](File-ajw)
-- [File: .ajn (Next Word Transition Index)](File-ajn)
+- [File: .ajx (Unified Ajax Query Suggestion Index)](File-ajx)
 - [Method: search_table](Method-search_table)
 - [Method: set_index](Method-set_index)

@@ -10,14 +10,16 @@
 
 ## 1. Tanim ve Genel Bakis
 
-**AmberDB**, Perl programlama dili icin sifirdan tasarlanmis; **Berkeley DB (`DB_File`) uzerinde calisan, sema gudumlu (schema-driven), onceden hesaplanmis ters indekslemeye (precomputed inverted indexing), Strict 2PL kilit destekli ACID islem motoruna, otomatik cokme kurtarmasina ve yerel dil duyarlı akilli metin aramasina sahip** yuksek basarimli bir NoSQL döküman veritabanidir.
+**AmberDB**, **Perl ile gelistirilmis yuksek performansli, eksiksiz ve hepsi-bir-arada bir veritabani platformudur**.
 
-2005 yilinda ilk temelleri atilan ve 2026 yilinda modern mimarisiyle CPAN uzerinden yayinlanan AmberDB, ozellikle e-ticaret, urun kataloglari, CMS, yuksek trafikli web uygulamalari ve yuksek eszamanli veri ambarlari icin optimize edilmistir.
+2005 yilinda ilk temelleri atilan ve 2026 yilinda modern mimarisiyle CPAN uzerinden yayinlanan AmberDB, bir uygulamanin tum veri katmani ihtiyaclarini tek bir gomulu pakette karsilamak uzere tasarlanmistir, ayri SQL sunuculari, arama motorlari, oturum depolari veya onbellek servisleri gerektirmez.
 
-AmberDB'nin temel amaci; harici bir veritabani sunucusu (MySQL, PostgreSQL vb.) kurulumu, ag soket maliyetleri, karmasik SQL `JOIN` darboğazlari veya harici arama motoru (Elasticsearch vb.) bagimliliklari olmadan, **saf Perl ve gomulu C duzeyindeki Berkeley DB gucuyle** tek bir instance uzerinden tum veri, arama, filtreleme, facet ve islem guvenligi ihtiyaclarini karsilamaktir.
+Motorun cekirdeginde ileri ve ters indeksler, onek/ic-ek agaclari, siralama yapilari, facet'ler, sicak/soguk oncelik akislari, Strict 2PL destekli ACID islem yoneticisi ve sorgu motoru dogrudan saf Perl ile uygulanmistir. `DB_File` hizli yazma/okuma amaciyla minimal kullanilir; AmberDB, B-Tree yerine kendi indeks sistemini olusturur.
+
+Ister dizi oncelikli hafif kayitlar ve TTL onbellekler icin semasiz, ister tipli alanlar, `inflate`/`deflate` hash esleme, `rdbm` tablolar arasi arama, SQL sunucularindaki birden fazla tablo ve karmasik `JOIN` zorunlulugunu kucuk bir sema yapilandirmasiyla ortadan kaldiran 1'e cok `repeat_start`/`repeat_ids` repeat bloklari, AJAX otomatik tamamlama, facet filtreleme ve CLI yonetimi icin semali kullanilsin; AmberDB kucuk gomulu depolardan yuksek trafikli web uygulamalarina ve e-ticaret altyapilarina kadar her olcekte calisir.
 
 ```text
-AmberDB Butunlesik NoSQL Mimarisi
+AmberDB Hepsi-Bir-Arada Veritabani Platformu Mimarisi
 
  Uygulama Katmani (Web / API / Worker / CLI)
                      |
@@ -75,7 +77,7 @@ Cok tablolu operasyonlar, disk tabanli geri alma gunlukleri (`dbstore/journal/tx
 - **2. Sutun (Tasinabilir .amberdb Arsivleri):** SHA-256 imzali sikistirilmis veritabani arsivi. Indeksler disarida birakilarak alandan tasarruf edilir; geri yuklemede deterministik olarak yeniden insa edilir.
 
 ### 5. Akilli Aksan ve Fonetik Arama
-Turkce ve diger desteklenen dillerde fonetik yumusama (`b/d/g -> p/t/k`), sapkali harf acilimi (`â/î/û -> a/i/u`), apostrof ayirma ve dil duyarlı kucuk/buyuk harf esleme (orn: `I` $\leftrightarrow$ `ı`, `İ` $\leftrightarrow$ `i`) ile arama motoru seviyesinde metin sorgulama sunar.
+Turkce ve diger desteklenen dillerde kelime sonu fonetik sertlesme (`b$/d$/g$ -> p/t/k`), sapkali harf acilimi (`â/î/û -> a/i/u`), apostrof ek ayirma ve dil duyarlı kucuk/buyuk harf esleme (orn: `I` $\leftrightarrow$ `ı`, `İ` $\leftrightarrow$ `i`) ile arama motoru seviyesinde metin sorgulama sunar.
 
 ### 6. RAM-Disk ile Mikrosaniye Alti Hizlandirma
 Sik erisilen katalog tablolari, isletim sisteminin `tmpfs` (Linux), `APFS RAM-Disk` (macOS) veya `ImDisk` (Windows) paylasimli bellek alanina baglanarak mikro-saniye seviyesinde $O(1)$ hizina ulasir.

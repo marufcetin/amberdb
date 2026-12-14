@@ -10,14 +10,16 @@
 
 ## 1. Definition and Overview
 
-**AmberDB** is a high-performance, schema-driven NoSQL document database engine designed from the ground up for Perl. Running on top of **Berkeley DB (`DB_File`)**, it features precomputed inverted indexing, ACID transactions backed by Strict Two-Phase Locking (Strict 2PL), automatic crash recovery, and intelligent locale-aware full-text search.
+**AmberDB** is a **high-performance, complete, all-in-one database platform built in Perl**.
 
-First engineered in 2005 and modernized in 2026 for CPAN distribution, AmberDB is specifically optimized for e-commerce backends, product catalogs, CMS engines, high-traffic web applications, and concurrent data pipelines.
+First engineered in 2005 and modernized in 2026 for CPAN distribution, AmberDB is designed to fulfill every data-layer requirement of an application in a single embedded package—eliminating external SQL servers, separate search engines, session stores, and cache daemons.
 
-AmberDB's core philosophy is to eliminate external database servers (e.g., MySQL, PostgreSQL), TCP socket latency, complex SQL `JOIN` bottlenecks, and external search engine dependencies (e.g., Elasticsearch). By combining **native Perl structures with embedded C-level Berkeley DB speed**, AmberDB delivers an all-in-one data, search, filtering, faceting, and transaction engine within a single zero-daemon instance.
+Under the hood, AmberDB implements its own forward and reverse indexes, prefix/infix trees, sorting structures, facets, hot/cold priority streams, ACID transaction manager (Strict 2PL + undo journaling), and query engine directly in pure Perl. `DB_File` is used minimally for fast key-value reads and writes; instead of relying on B-Tree, AmberDB builds its own indexing system.
+
+Whether used schemaless for compact array-first records and TTL caches or with schemas for typed fields, `inflate`/`deflate` hash mapping, `rdbm` cross-table search, 1-to-N `repeat_start`/`repeat_ids` repeat blocks (handling master-detail child rows cleanly via a small schema setting instead of separate tables and complex SQL `JOIN`s), AJAX autocomplete, faceted filtering, and CLI management, AmberDB fits everything from lightweight embedded stores to high-traffic web applications and e-commerce backends.
 
 ```text
-AmberDB Unified NoSQL Architecture
+AmberDB All-in-One Database Platform Architecture
 
  Application Layer (Web / REST API / Worker / CLI)
                      |
@@ -75,7 +77,7 @@ Multi-table operations are guarded by disk-backed undo journals (`dbstore/journa
 - **Pillar 2 (Portable .amberdb Archives):** Compressed, SHA-256 verified database snapshots. Derived indexes are omitted to save storage and reconstructed deterministically on restore.
 
 ### 5. Intelligent Accent & Phonetic Search
-Advanced language handling with phonetic devoicing (`b/d/g -> p/t/k`), circumflex unfolding (`â/î/û -> a/i/u`), apostrophe stripping, and locale-aware casing provides search-engine quality querying out of the box.
+Advanced language handling with word-final phonetic devoicing (`b$/d$/g$ -> p/t/k`), circumflex unfolding (`â/î/û -> a/i/u`), apostrophe suffix splitting, and locale-aware casing provides search-engine quality querying out of the box.
 
 ### 6. RAM-Disk Sub-Microsecond Acceleration
 High-frequency tables can be mirrored directly into an OS-level shared memory RAM-disk (`tmpfs` on Linux, `APFS RAM-Disk` on macOS, or `ImDisk` on Windows), delivering sub-microsecond $O(1)$ read latencies across all concurrent worker processes.

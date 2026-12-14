@@ -10,7 +10,7 @@
 
 ## 1. Definition and Overview
 
-`set_index()` reconstructs all secondary index files (`.inx`, `.src`, `.fld`, `.fac`, `.slg`, `.ajw`, `.ajn`) from scratch directly from the authoritative master table (`.db`). To rebuild only the suggestion indexes, `$tools->reindex_suggest($table)` can also be invoked directly.
+`set_index()` reconstructs all secondary index files (`.inx`, `.src`, `.fld`, `.fac`, `.slg`, `.ajx`) from scratch directly from the authoritative master table (`.db`). To rebuild only the suggestion indexes, `$tools->reindex_suggest($table)` can also be invoked directly.
 
 ---
 
@@ -26,7 +26,7 @@ $tools->set_index(%options);
 
 - `table`: Single table name to rebuild.
 - `tables`: Array reference of multiple tables to rebuild.
-- `ext`: Specific index extension to rebuild (e.g. `'src'`, `'fac'`, or `'ajw'`).
+- `ext`: Specific index extension to rebuild (e.g. `'src'`, `'fac'`, or `'ajx'`).
 
 ---
 

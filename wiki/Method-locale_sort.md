@@ -17,7 +17,7 @@
 ## 2. Syntax and Signature
 
 ```perl
-my @sorted_strings = $adb->sort(@unsorted_strings);
+my @sorted_strings = $adb->sort(\@unsorted_strings);
 ```
 
 ---
@@ -25,9 +25,20 @@ my @sorted_strings = $adb->sort(@unsorted_strings);
 ## 3. Practical Code Example
 
 ```perl
-my $adb = AmberDB->new(cfg => { language => "tr" });
-my @sorted = $adb->sort("çilek", "armut", "şeftali", "muz", "ıspanak", "incir");
-# Correctly orders: armut, çilek, ıspanak, incir, muz, şeftali
+# German (umlauts sorted per DIN/UCA rules)
+my $adb_de = AmberDB->new(cfg => { language => "de" });
+my @sorted_de = $adb_de->sort(["Österreich", "Apfel", "Über", "Bär", "Zebra"]);
+# Returns: ("Apfel", "Bär", "Österreich", "Über", "Zebra")
+
+# Spanish (ñ sorted after n)
+my $adb_es = AmberDB->new(cfg => { language => "es" });
+my @sorted_es = $adb_es->sort(["niño", "nube", "ñandú", "árbol", "casa"]);
+# Returns: ("árbol", "casa", "niño", "nube", "ñandú")
+
+# Turkish
+my $adb_tr = AmberDB->new(cfg => { language => "tr" });
+my @sorted_tr = $adb_tr->sort(["çilek", "armut", "şeftali", "muz", "ıspanak", "incir"]);
+# Returns: ("armut", "çilek", "ıspanak", "incir", "muz", "şeftali")
 ```
 
 ---

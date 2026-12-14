@@ -30,17 +30,33 @@ sub init {
         },
     );
 
-    if ($with_index) {
-        # 2. Main Movies Table with Pure-Numeric Match Blocks and RDBM Search Blocks
-        $adb->table_attr( 'movies', {
-            record_index => 1,
-            match_block  => [ 3, 4, 5, 7, 8 ],
-            search_block => [ 2, [ 3, 'director', 1 ], [ 4, 'actor', 1 ], 5 ], # Block 1 (tconst) excluded!
-        });
-    }
+    $self->_apply_movies_schema($adb);
 
     $self->{adb} = $adb;
     return 1;
+}
+
+sub _apply_movies_schema {
+    my ($self, $adb) = @_;
+    return unless $self->{with_index};
+
+    $adb->table_attr( 'movies', {
+        record_index => 1,
+        match_block  => [ 3, 4, 5, 7, 8 ],
+        search_block => [ 2, 3, 4, 5 ],
+        blocks => [
+            { id => 0, name => 'id' },
+            { id => 1, name => 'tconst' },
+            { id => 2, name => 'title' },
+            { id => 3, name => 'director_id', rdbm => { table => 'director', display => 1 } },
+            { id => 4, name => 'actors',      rdbm => { table => 'actor',    display => 1 } },
+            { id => 5, name => 'year' },
+            { id => 6, name => 'rating' },
+            { id => 7, name => 'genres',      rdbm => { table => 'genres',   display => 1 } },
+            { id => 8, name => 'language_id', rdbm => { table => 'language', display => 1 } },
+            { id => 9, name => 'description' },
+        ],
+    });
 }
 
 sub ingest {
@@ -189,19 +205,7 @@ sub open_for_read {
         },
     );
 
-    if ($self->{with_index}) {
-        $adb->table_attr( 'movies', {
-            record_index => 1,
-            blocks => {
-                3 => { rdbm => { table => 'director', display => 1 } },
-                4 => { rdbm => { table => 'actor',    display => 1 } },
-                7 => { rdbm => { table => 'genres',   display => 1 } },
-                8 => { rdbm => { table => 'language', display => 1 } },
-            },
-            match_block  => [ 3, 4, 5, 7, 8 ],
-            search_block => [ 2, 3, 4, 5 ],
-        });
-    }
+    $self->_apply_movies_schema($adb);
 
     $self->{adb} = $adb;
     return 1;

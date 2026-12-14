@@ -25,8 +25,19 @@ my $ascii_text = $adb->to_ascii($text);
 ## 3. Practical Code Example
 
 ```perl
-my $adb = AmberDB->new(cfg => { language => "tr" });
-my $ascii = $adb->to_ascii("İstanbul'da Çok Şık Bir Kafe");
+# German (ä/ö/ü/ß -> ae/oe/ue/ss)
+my $adb_de = AmberDB->new(cfg => { language => "de" });
+my $ascii_de = $adb_de->to_ascii("Straße München Grüße");
+# Returns: "Strasse Muenchen Gruesse"
+
+# Spanish & French
+my $adb_es = AmberDB->new(cfg => { language => "es" });
+my $ascii_es = $adb_es->to_ascii("Año Español Café");
+# Returns: "Ano Espanol Cafe"
+
+# Turkish
+my $adb_tr = AmberDB->new(cfg => { language => "tr" });
+my $ascii_tr = $adb_tr->to_ascii("İstanbul'da Çok Şık Bir Kafe");
 # Returns: "Istanbul'da Cok Sik Bir Kafe"
 ```
 

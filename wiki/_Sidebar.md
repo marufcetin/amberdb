@@ -164,7 +164,7 @@
 - [.db](File-db) · [.table](File-table) · [.dbase](File-dbase)
 - [.inx](File-inx) · [.fld](File-fld) · [.src](File-src)
 - [.fac](File-fac) · [.slg](File-slg) · [.lnk](File-lnk)
-- [.ajw](File-ajw) · [.ajn](File-ajn)
+- [.ajx](File-ajx)
 - [.unq](File-unq) · [.del](File-del) · [.aut](File-aut) 
 - [.cnt](File-cnt) · [.amberdb](File-amberdb) · [.csv](File-csv)
 - [.tmp](File-tmp)

@@ -34,7 +34,9 @@ lib/AmberDB/Base/Connect.pm
 lib/AmberDB/Base/Encoder.pm
 lib/AmberDB/Base/Facet.pm
 lib/AmberDB/Base/Index.pm
+lib/AmberDB/Base/Journal.pm
 lib/AmberDB/Base/Junk.pm
+lib/AmberDB/Base/OS.pm
 lib/AmberDB/Base/Ramdisk.pm
 lib/AmberDB/Base/Schema.pm
 lib/AmberDB/Base/Transact.pm
@@ -104,10 +106,14 @@ t/amberdb_inmemory_cache.t
 t/amberdb_journal.t
 t/amberdb_junk_facet_integration.t
 t/amberdb_junk_tiered.t
+t/amberdb_load_schemas.t
 t/amberdb_lock.t
 t/amberdb_match_unq.t
 t/amberdb_migrate_5_25_conflict.t
 t/amberdb_offset_update_alias.t
+t/amberdb_os.t
+t/amberdb_path_resolution.t
+t/amberdb_ramdisk_identity.t
 t/amberdb_ramdisk_tiers.t
 t/amberdb_range_filter.t
 t/amberdb_range_sort_slice.t

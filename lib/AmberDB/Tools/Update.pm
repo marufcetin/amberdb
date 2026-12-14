@@ -9,6 +9,7 @@ use File::Path qw(make_path);
 use File::Copy qw(move);
 use Cwd qw(abs_path getcwd);
 use version;
+use AmberDB::Base::OS;
 
 our $VERSION = '5.26.7';
 my $CREATED  = '2018-10-08';
@@ -246,7 +247,7 @@ sub update_table {
         $backup_file = "$backup_base-$counter.$ext";
         $counter++;
     }
-    rename( $file_path, $backup_file ) or do {
+    AmberDB::Base::OS::os_atomic_rename( $file_path, $backup_file ) or do {
         cluck "[DB_TOOL] Could not backup $file_path to $backup_file: $!\n";
         return { status => 'error', table => $tableid, error => "Backup failed: $!" };
     };
@@ -272,7 +273,7 @@ sub update_table {
         $adb->table_close($file_path);
 
         # Eski turetilen indeks dosyalarini temizle
-        for my $iext (qw(inx src fld fac slg ajw ajn)) {
+        for my $iext (qw(inx src fld fac slg ajx ajw ajn)) {
             my $idx_f = "$table_path.$iext";
             unlink $idx_f if -e $idx_f;
         }
@@ -300,7 +301,7 @@ sub update_table {
             $c_backup = "$table_path-$dom_ver-$mtime_str-$cnt.$cext";
             $cnt++;
         }
-        rename( $cfile, $c_backup ) or next;
+        AmberDB::Base::OS::os_atomic_rename( $cfile, $c_backup ) or next;
 
         my $new_cdb = $adb->table_write($cfile);
         if ($new_cdb) {
@@ -314,7 +315,7 @@ sub update_table {
             $companion_stats{"${cext}_backup"}   = $c_backup;
     }
     else {
-            rename( $c_backup, $cfile );
+            AmberDB::Base::OS::os_atomic_rename( $c_backup, $cfile );
     }
     }
             else {
@@ -465,7 +466,7 @@ sub replace_tablename {
     foreach my $old_file (@tables) {
         my $new_file = "$old_file";
         $new_file =~ s/\/$find([\.\_])/$replace$1/;
-        rename( $old_file, $new_file );
+        AmberDB::Base::OS::os_atomic_rename( $old_file, $new_file );
     }
     $self->{say} .= "    - database table $find renamed to $replace.\n";
 
@@ -625,7 +626,7 @@ sub update_version {
         $json_text = $res->{content};
     }
     else {
-        if ( $^O eq 'MSWin32' || $^O eq 'msys' || $^O eq 'cygwin' ) {
+        if ( AmberDB::Base::OS::os_is_win_shell() ) {
             $json_text = `powershell -NoProfile -Command "try { (Invoke-WebRequest -Uri '$api_url' -UseBasicParsing).Content } catch {}"`;
         }
         else {
@@ -793,7 +794,7 @@ sub update_storage {
     if ( $m_res && $m_res->{success} ) {
         $json_manifest = $m_res->{content};
     }
-    elsif ( $^O eq 'MSWin32' || $^O eq 'msys' || $^O eq 'cygwin' ) {
+    elsif ( AmberDB::Base::OS::os_is_win_shell() ) {
         $json_manifest = `powershell -NoProfile -Command "try { (Invoke-WebRequest -Uri '$manifest_url' -UseBasicParsing).Content } catch {}"`;
     }
     else {
@@ -932,7 +933,7 @@ sub _inline_migrate_5_21_0 {
 
     if (-d $scheme_dir) {
         if (!-d $schema_dir) {
-            if (rename($scheme_dir, $schema_dir)) {
+            if (AmberDB::Base::OS::os_atomic_rename($scheme_dir, $schema_dir)) {
                 print "  [v5.21.0] Renamed '$scheme_dir' -> '$schema_dir'\n";
             }
             else {
@@ -982,7 +983,7 @@ sub _inline_migrate_5_25_0 {
     # 1. Rename tables to table
     if (-d $tables_dir) {
         if (!-d $table_dir) {
-            if (rename($tables_dir, $table_dir)) {
+            if (AmberDB::Base::OS::os_atomic_rename($tables_dir, $table_dir)) {
                 print "  [v5.25.0] Renamed directory: '$tables_dir' -> '$table_dir'\n";
             }
             else {

@@ -2,7 +2,7 @@
 
 [Turkce Dokumantasyon](TR-Home) | [English Documentation](Home)
 
-Welcome to the technical reference encyclopedia for **AmberDB**. AmberDB is a high-performance, schema-driven NoSQL database engine for Perl built on top of Berkeley DB (`DB_File`), featuring precomputed inverted indexing, ACID-compliant transactions with Strict Two-Phase Locking (Strict 2PL), automatic crash recovery, and intelligent locale-aware text search.
+Welcome to the technical reference encyclopedia for **AmberDB** — **a high-performance, complete, all-in-one database platform built in Perl.** Contrary to libraries that wrap external servers, AmberDB is an end-to-end pure-Perl database platform designed to satisfy every database need of an application—ACID transactions (Strict 2PL), crash recovery, object/hash mapping, JOIN-free cross-table search, full-text search & AJAX autocomplete, faceted filtering, hot/cold priority ranking, TTL sessions/caches, localization, backups, and a standalone CLI—without requiring any external SQL server, search engine, session store, or cache daemon (`DB_File` is used minimally for fast reads and writes; AmberDB builds its own indexing system instead of using B-Tree).
 
 This wiki is organized as an **encyclopedic reference dictionary**. Each method, architectural concept, configuration flag, and physical file format is documented as an independent, deeply detailed entry with its parameters, return values, Big-O complexity, internal mechanics, and practical input/output examples.
 
@@ -14,7 +14,7 @@ This wiki is organized as an **encyclopedic reference dictionary**. Each method,
 - **Core Concepts:** [Berkeley DB Engine](Concept-Berkeley-DB) | [Table Schema](Concept-Table-Schema) | [Global Flags](Concept-Global-Flags) | [Table Schema Flags](Concept-Schema-Flags) | [Directory Structure](Concept-Directory-Structure) | [File Structure](Concept-File-Structure) | [Repeat Blocks](Concept-Repeat-Blocks) | [Auto-Increment ID](Concept-Auto-ID) | [String Keys & Simple Mode](Concept-ASCII-ID) | [Relational Records](Concept-Relational-Records) | [Record Anatomy](Concept-Record-Anatomy) | [JOIN-Free Architecture](Concept-JOIN-Free-Architecture) | [Strict 2PL Locking](Concept-Strict-2PL-Locking) | [Ajax Query Suggestion](Concept-Query-Suggestion-Ajax)
 - **Essential Methods:** [new](Method-new) | [config](Method-config) | [insert_id](Method-insert_id) | [read_id](Method-read_id) | [read_all](Method-read_all) | [modify_id](Method-modify_id) | [delete_id](Method-delete_id) | [field_fetch](Method-field_fetch) | [search_table](Method-search_table) | [suggest_table](Method-suggest_table) | [facet_menu](Method-facet_menu) | [transact_start](Method-transact_start) | [flock_open](Method-flock_open)
 - **Top Flags:** [log_owner](Flag-log_owner) | [use_counter](Flag-use_counter) | [use_junk](Flag-use_junk) | [keep_deleted](Flag-keep_deleted) | [auto_id](Flag-auto_id) | [buffer_write](Flag-buffer_write) | [simple](Flag-simple) | [jnktype](Flag-jnktype) | [keys_only](Flag-keys_only)
-- **File Types:** [.db](File-db) | [.table](File-table) | [.inx](File-inx) | [.fld](File-fld) | [.src](File-src) | [.fac](File-fac) | [.slg](File-slg) | [.ajw](File-ajw) | [.ajn](File-ajn) | [.amberdb](File-amberdb) | [.csv](File-csv)
+- **File Types:** [.db](File-db) | [.table](File-table) | [.inx](File-inx) | [.fld](File-fld) | [.src](File-src) | [.fac](File-fac) | [.slg](File-slg) | [.ajx](File-ajx) | [.amberdb](File-amberdb) | [.csv](File-csv)
 
 ---
 
@@ -51,7 +51,7 @@ This wiki is organized as an **encyclopedic reference dictionary**. Each method,
 AmberDB Architecture
  Storage Engine (Berkeley DB DB_File Hash)
     Master Data: .db, .del, .aut, .cnt
-    Secondary Derived Indexes: .inx, .fld, .src, .fac, .slg, .ajw, .ajn
+    Secondary Derived Indexes: .inx, .fld, .src, .fac, .slg, .ajx
  Schema Layer (.table, .dbase, in-memory table_attr)
  Concurrency & ACID (Strict 2PL, OS flock, Undo-Journal)
  Indexing Subsystem (8-byte packed Q>*, columnar bitsets, accent normalizer)
@@ -86,7 +86,7 @@ AmberDB Architecture
 - [Tiered Hot/Cold Storage and Junk Indexing](Concept-Tiered-Junk-Indexing)
 - [Columnar Disjunctive Facet Filtering](Concept-Disjunctive-Faceting)
 - [Phonetic Accent Search and Normalization](Concept-Phonetic-Accent-Search)
-- [Ajax Query Suggestion and Autocomplete Engine (.ajw, .ajn)](Concept-Query-Suggestion-Ajax)
+- [Ajax Query Suggestion and Autocomplete Engine (.ajx)](Concept-Query-Suggestion-Ajax)
 - [2-Pillar Continuous Disaster Recovery & .amberdb Archiving](Concept-2-Pillar-Disaster-Recovery)
 - [RAM-Disk (tmpfs / APFS / ImDisk) Shared Memory Acceleration](Concept-RAM-Disk-Acceleration)
 - [Zero-Migration In-Memory Schema Mutation](Concept-In-Memory-Schema-Mutation)
@@ -118,7 +118,7 @@ AmberDB Architecture
 - [field_fetch](Method-field_fetch) - Exact match lookup via inverted .fld index
 - [field_filter](Method-field_filter) - Compound multi-block AND/OR filtering
 - [search_table](Method-search_table) - Full-text keyword search via .src index
-- [suggest_table](Method-suggest_table) - Instant search suggestions and multi-word autocomplete via .ajw/.ajn
+- [suggest_table](Method-suggest_table) - Instant search suggestions and multi-word autocomplete via .ajx
 - [facet_menu](Method-facet_menu) - Dynamic multi-dimensional faceted menu generator
 - [field_fltkeys](Method-field_fltkeys) - Single-block facet key counts
 - [field_allfltkeys](Method-field_allfltkeys) - Multi-block facet aggregation
@@ -197,8 +197,7 @@ AmberDB Architecture
 - [.src](File-src) - Inverted full-text search index
 - [.fac](File-fac) - Columnar facet bitset index
 - [.slg](File-slg) - Bidirectional URL slug mapping file
-- [.ajw](File-ajw) - Ajax word prefix suggestion index
-- [.ajn](File-ajn) - Next-word transition frequency table index
+- [.ajx](File-ajx) - Unified Ajax word prefix (`w:*`) and next-word transition (`n:*`) index
 - [.unq](File-unq) - Bidirectional dictionary & uniqueness index
 - [.del](File-del) - Soft-deleted records archive file
 - [.aut](File-aut) - User chronological audit trail log

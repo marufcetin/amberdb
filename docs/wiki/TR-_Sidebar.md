@@ -164,7 +164,7 @@
 - [.db](TR-File-db) · [.table](TR-File-table) · [.dbase](TR-File-dbase)
 - [.inx](TR-File-inx) · [.fld](TR-File-fld) · [.src](TR-File-src)
 - [.fac](TR-File-fac) · [.slg](TR-File-slg) · [.lnk](TR-File-lnk)
-- [.ajw](TR-File-ajw) · [.ajn](TR-File-ajn)
+- [.ajx](TR-File-ajx)
 - [.unq](TR-File-unq) · [.del](TR-File-del) · [.aut](TR-File-aut)
 - [.cnt](TR-File-cnt) · [.amberdb](TR-File-amberdb) · [.csv](TR-File-csv)
 - [.tmp](TR-File-tmp)

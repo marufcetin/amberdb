@@ -9,7 +9,7 @@
 
 **AmberDB is a complete, all-in-one database platform built in Perl.**
 
-Contrary to common practice, where database libraries act as drivers or wrappers for external servers, AmberDB is a complete, end-to-end database platform written in Perl. It is designed around a single goal: **satisfying every database need of an application without requiring any external database server.**
+Contrary to common practice, where database libraries act as drivers or wrappers for external servers, AmberDB is a high-performance, complete, end-to-end database platform written in Perl. It is designed around a single goal: **satisfying every database need of an application without requiring any external database server.**
 
 With AmberDB, you don't need to install, configure, or connect a separate SQL server, search engine, session store, or cache daemon. One embedded package gives your application everything out of the box.
 
@@ -22,6 +22,7 @@ With AmberDB, you don't need to install, configure, or connect a separate SQL se
 | **ACID Transactions & Safe Physical Storage** | Atomic multi-step transactions with undo journaling, automatic rollback, crash recovery, file-locked writes, and durable disk flushing | SQL database / Transaction coordinator |
 | **Object / Hash Mapping** | Optional `inflate` / `deflate` layer maps schema fields and foreign links into Perl hashes | ORM |
 | **Cross-Table Search Without JOINs** | Schema-defined relationships allow fields from foreign tables to be searched and indexed as if they were native blocks in the parent record | SQL JOINs, application-side data merging, or denormalization |
+| **1-to-N Master-Detail Records (Repeat Blocks)** | Store dynamic repeating child rows (e.g. order items) directly inside the parent record with automatic child-ID extraction and indexing via `repeat_start` / `repeat_ids` | Separate child tables + complex SQL JOINs |
 | **Search & AJAX Autocomplete** | Built-in multilingual full-text search, instant prefix/phrase suggestions, and sorting | Elasticsearch / Meilisearch / Apache Solr |
 | **Faceted Storefront Filtering** | Sidebar filter menus with live counts, multi-field filters, and numeric ranges | Elasticsearch / Meilisearch / Apache Solr |
 | **Priority & Relevance Ranking (Hot / Cold)** | Rule-based result ordering that promotes matching records and pushes lower-priority ones to the back | Complex `ORDER BY CASE` queries or search boosts |
@@ -39,9 +40,10 @@ AmberDB is built for high-performance indexed data operations. See the [600K-rec
 ## Architecture & Data Model
 
 
-- **Custom Pure-Perl Database Architecture:** AmberDB runs directly inside your Perl application and implements its own forward and reverse indexes, prefix/infix trees, sorting structures, facets, hot/cold streams, and query engine in pure Perl. `DB_File` serves only as a minimal persistent key-value storage layer using Berkeley DB's `$DB_HASH` access method (`put`, `get`, `del`, `sync`, `seq`, and `fd`). Its B-Tree functionality and built-in indexing mechanisms are not used.
+- **Custom Pure-Perl Database Architecture:** AmberDB runs directly inside your Perl application and implements its own forward and reverse indexes, prefix/infix trees, sorting structures, facets, hot/cold streams, and query engine in pure Perl. `DB_File` is used minimally for fast persistent key-value reads and writes; AmberDB does not use B-Tree and builds its own indexing system.
 - **Document-Oriented & Flexible (Array-First Storage):** Start schemaless with plain Perl arrays (recommended for faster processing, smaller storage footprint, and smooth transition when adding a schema later), while still supporting nested JSON-like hashes and lists where needed. Even with a schema attached for typed fields, validation, and multi-index querying, AmberDB maps records to compact positional arrays internally.
 - **Schema-Driven Relationships Without SQL `JOIN`s:** Schema `rdbm` links treat foreign tables as native blocks of the parent table across indexing and query execution. For example, if a `books` table stores only a foreign key in its author block linked to an `authors` table, searching `books` for `"George Orwell Animal Farm"` matches `"George Orwell"` from `authors` alongside `"Animal Farm"` from `books` automatically, as if the foreign name were stored inline in that block.
+- **1-to-N Repeat Blocks Without Child Tables:** Where SQL databases require separate normalized child tables and complex `JOIN`s (such as `orders` + `order_items`), a small schema configuration (`repeat_start` and `repeat_ids`) lets a parent record carry dynamic repeating child rows inline. AmberDB automatically extracts, joins, and indexes the child IDs on every write for instant lookup and single-read retrieval.
 
 ---
 

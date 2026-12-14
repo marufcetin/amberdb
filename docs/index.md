@@ -9,7 +9,7 @@
 [![Documentation](https://img.shields.io/badge/docs-GitHub_Pages-blue.svg)](https://marufcetin.github.io/amberdb/)
 [![GitHub Repository](https://img.shields.io/badge/GitHub-marufcetin%2Famberdb-181717?logo=github)](https://github.com/marufcetin/amberdb)
 
-**AmberDB** is a high-performance, schema-driven, embedded NoSQL database engine for Perl. Built on Berkeley DB (`DB_File`), it provides $O(1)$ 64-bit packed binary indexing, ACID transactions with Strict Two-Phase Locking (Strict 2PL), JSON-like nested extensible array records without relational SQL JOIN bottlenecks, faceted category filtering, and a multi-tier hot/cold junk architecture.
+**AmberDB** is a high-performance, complete, all-in-one database platform built in Perl. Rather than acting as a driver for external services, it embeds transactional ACID storage, JOIN-free cross-table search, 1-to-N repeat blocks, AJAX autocomplete, faceted filtering, hot/cold priority ranking, TTL sessions/caches, localization, backups, and a standalone CLI into a single pure-Perl package—no external SQL, search, or cache server required.
 
 ---
 
@@ -103,23 +103,23 @@ $adb->delete_id( "products", $id );
 
 ## Core Architecture & Capabilities
 
-### 1. JOIN-Free Hierarchical Records
-Instead of distributing data across multiple normalized tables and reassembling via costly SQL `JOIN`s, AmberDB stores records as natural, nested array tuples (including sub-arrays and sub-hashes). This matches Perl's native data structures and delivers ultra-fast retrieval.
+### 1. Custom Pure-Perl Database Architecture
+AmberDB runs directly inside your Perl application and implements its own forward and reverse indexes, prefix/infix trees, sorting structures, facets, hot/cold streams, and query engine in pure Perl. `DB_File` is used minimally for fast key-value reads and writes—instead of relying on B-Tree, AmberDB builds its own indexing system.
 
-### 2. 64-Bit Big-Endian Binary Indexing
+### 2. Document-Oriented & Flexible (Array-First Storage)
+Start schemaless with plain Perl arrays (recommended for faster processing, smaller storage footprint, and smooth transition when adding a schema later), while still supporting nested JSON-like hashes and lists where needed. Even with a schema attached for typed fields, validation, and multi-index querying—plus optional `inflate` / `deflate` hash mapping—AmberDB maps records to compact positional arrays internally.
+
+### 3. JOIN-Free Relationships & Repeat Blocks
+Schema `rdbm` links treat foreign tables as native blocks of the parent table across indexing and query execution, eliminating costly SQL `JOIN`s while keeping normalized references intact. For 1-to-N structures (like orders and order items), a small schema setting (`repeat_start` / `repeat_ids`) lets dynamic repeating child rows live inline inside the parent record while automatically collecting and indexing child IDs—no separate child tables or complex `JOIN`s needed.
+
+### 4. 64-Bit Big-Endian Binary Indexing
 Primary and secondary indexes use fixed 8-byte packed Big-Endian unsigned integer buffers (`Q*`). This guarantees $O(1)$ binary slicing, zero string-unpacking heuristics, and sub-millisecond pagination even across datasets scaling into millions of rows.
 
-### 3. ACID Transactions with Strict 2PL
+### 5. ACID Transactions with Strict 2PL
 Full multi-table transaction support with a disk-backed undo journal (`dbstore/journal/txn_*`) and Strict Two-Phase Locking (Strict 2PL). Abnormal terminations trigger automatic LIFO rollbacks upon recovery.
 
-### 4. High-Throughput Batch Ingestion
-Bulk ETL methods (`insert_list`, `modify_list`, `delete_list`) open master tables once and merge indexes in a single pass, delivering 50x-100x higher throughput compared to single-record loops.
-
-### 5. Multi-Tier Junk & Archiving
-Active records (`.db`) are seamlessly segregated from historical or archived rows (`.jnk`), supporting unified single-pass queries (`jnktype => 'A' | 'B' | 'AB' | 'BA'`).
-
-### 6. Faceted Category Filter Engine
-Built-in columnar facet indexing (`.fac`) with bitwise set intersections and string dictionaries (`.unq`) enables instant e-commerce filtering menus without external search appliances.
+### 6. High-Throughput Batch Ingestion, Facets & Hot/Cold Tiering
+Bulk ETL methods (`insert_list`, `modify_list`, `delete_list`) merge indexes in a single pass for 50x–100x faster imports, columnar facet indexing (`.fac`) powers instant storefront filters, and hot/cold junk tiering (`.db` / `.jnk`) supports unified priority-ranked queries (`jnktype => 'A' | 'B' | 'AB' | 'BA'`).
 
 ---
 

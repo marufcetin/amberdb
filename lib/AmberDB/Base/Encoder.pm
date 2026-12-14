@@ -155,6 +155,15 @@ sub db_encode {
     my ( $self, @fields ) = @_;
     return unless @fields;
 
+    # Idempotency guard: avoid double-wrapping an already ABR-encoded payload
+    if ( @fields == 1 && defined $fields[0] && !ref( $fields[0] )
+        && length( $fields[0] ) >= 7
+        && substr( $fields[0], 0, 4 ) eq "\x00ABR"
+        && ( substr( $fields[0], 4, 1 ) eq "\x05" || substr( $fields[0], 4, 1 ) eq "\x01" ) )
+    {
+        return $fields[0];
+    }
+
     # ROOT CHECK: If single item passed and it is a reference
     if ( @fields == 1 && ref( $fields[0] ) ) {
         return "\x00ABR\x05\x01" . _abr_encode_node( $fields[0], 0 );
@@ -735,6 +744,37 @@ sub bin_add {
 
     $buffer //= '';
 
+    # Ultra-fast path for single-ID arrayref on empty buffer (most common in search_add)
+    if ( ref($new_rids) eq 'ARRAY' ) {
+        my $n = @$new_rids;
+        return $buffer unless $n;
+        if ( $n == 1 ) {
+            my $id = $new_rids->[0];
+            return $buffer unless defined $id && $id > 0;
+            if ( length($buffer) < 8 ) {
+                return pack( 'Q>', $id );
+            }
+            my $last_id = unpack( 'Q>', substr( $buffer, -8, 8 ) );
+            return $buffer . pack( 'Q>', $id ) if $id > $last_id;
+        }
+        elsif ( length($buffer) < 8 || $new_rids->[0] > unpack( 'Q>', substr( $buffer, -8, 8 ) ) ) {
+            my $strictly_asc = 1;
+            my $prev = 0;
+            for my $id (@$new_rids) {
+                if ( !defined $id || $id <= $prev ) {
+                    $strictly_asc = 0;
+                    last;
+                }
+                $prev = $id;
+            }
+            if ($strictly_asc) {
+                return length($buffer) < 8
+                  ? _pack_ids(@$new_rids)
+                  : $buffer . _pack_ids(@$new_rids);
+            }
+        }
+    }
+
     my @ids = ref($new_rids) eq 'ARRAY'
       ? @$new_rids
       : ( !ref($new_rids) && length($new_rids) >= 8 && length($new_rids) % 8 == 0
@@ -864,19 +904,31 @@ sub bin_count {
     return int( length($buffer) / 8 );
 }
 
+sub _decode_b64_field {
+    my ($b64) = @_;
+    return ( 1, undef ) if defined($b64) && $b64 eq '__NULL__';
+    return ( 1, '' )    if !defined($b64) || $b64 eq '';
+    return ( 0, undef ) unless $b64 =~ /\A[A-Za-z0-9+\/]*=*\z/;
+    return ( 1, decode_base64($b64) );
+}
+
 # =====================================================================
-# JOURNAL ENCODING / DECODING (TSV + Base64 Delta Specification)
-# Standard 8-field Journal Entry Format:
-#   $epoch \t $type \t $tableid \t $file_path \t $key \t $action \t $pos \t $base64_payload \n
-#   - $type: 'recs' or 'index'
-#   - $action: 'add', 'edit', 'del', 'append', 'punch', 'patch', 'put'
-#   - $pos: exact byte offset (e.g. 0, 4800000, 8000000) or '' if unpositioned
-#   - $payload: Base64-encoded raw octets, or '__NULL__' if undef
+# JOURNAL ENCODING / DECODING (Unified Base64-TSV Contract)
+#   8-col event row: $epoch\t$type\t$tableid\t$file_path\t$key\t$action\t$pos\t$b64
+#   2-col kv dump  : $key\t$b64  (when called with 2 args / 'kv' decode mode)
 # =====================================================================
 
 sub journal_encode {
-    my ( $self, $type, $tableid, $file_path, $key, $action, $pos, $payload, $epoch ) = @_;
+    my ( $self, @args ) = @_;
 
+    if ( @args == 2 ) {
+        my ( $key, $val ) = @args;
+        $key //= '';
+        my $b64 = ( !defined $val || $val eq '__NULL__' ) ? '__NULL__' : encode_base64( $val, '' );
+        return join( "\t", $key, $b64 );
+    }
+
+    my ( $type, $tableid, $file_path, $key, $action, $pos, $payload, $epoch ) = @args;
     $epoch     //= time();
     $type      //= 'recs';
     $tableid   //= '';
@@ -885,44 +937,64 @@ sub journal_encode {
     $action    //= 'put';
     $pos       = ( defined $pos && $pos ne '' ) ? "$pos" : '';
 
-    my $b64;
-    if ( !defined $payload || $payload eq '__NULL__' ) {
-        $b64 = '__NULL__';
-    }
-    else {
-        $b64 = encode_base64( $payload, '' );
-    }
-
+    my $b64 = ( !defined $payload || $payload eq '__NULL__' ) ? '__NULL__' : encode_base64( $payload, '' );
     return join( "\t", $epoch, $type, $tableid, $file_path, $key, $action, $pos, $b64 );
 }
 
 sub journal_decode {
-    my ( $self, $line ) = @_;
+    my ( $self, $line, $mode ) = @_;
 
-    return unless defined $line;
-    chomp $line;
-    return if $line eq '';
+    return ( wantarray ? () : undef ) unless defined $line;
+    $line =~ s/\r?\n\z//;
+    return ( wantarray ? () : undef ) if $line eq '';
 
-    my ( $epoch, $type, $tableid, $file_path, $key, $action, $pos, $b64 ) = split /\t/, $line, 8;
-
-    my $payload;
-    if ( !defined $b64 || $b64 eq '__NULL__' ) {
-        $payload = undef;
-    }
-    else {
-        $payload = decode_base64( $b64 );
+    if ( defined $mode && $mode eq 'kv' ) {
+        my ( $k, $b64 ) = split /\t/, $line, 2;
+        return ( wantarray ? () : undef ) unless defined $k;
+        my ( $ok, $v ) = _decode_b64_field($b64);
+        return ( wantarray ? () : undef ) unless $ok;
+        return wantarray ? ( $k, $v ) : { key => $k, payload => $v };
     }
 
-    return {
-        epoch       => $epoch,
-        type        => $type,
-        tableid     => $tableid,
-        file_path   => $file_path,
-        key         => $key,
-        action      => $action,
-        pos         => ( defined $pos && $pos ne '' ) ? ( 0 + $pos ) : undef,
-        payload     => $payload,
-    };
+    my @parts = split /\t/, $line, 8;
+    if ( @parts == 8 ) {
+        my ( $epoch, $type, $tableid, $file_path, $key, $action, $pos, $b64 ) = @parts;
+        return undef unless defined $epoch && length($epoch) && defined $action && length($action);
+
+        my ( $ok, $payload ) = _decode_b64_field($b64);
+        return undef unless $ok;
+
+        return {
+            epoch     => $epoch,
+            type      => $type,
+            tableid   => $tableid,
+            file_path => $file_path,
+            key       => $key,
+            action    => $action,
+            pos       => ( defined $pos && $pos ne '' ) ? ( 0 + $pos ) : undef,
+            payload   => $payload,
+        };
+    }
+
+    if ( $line =~ /\x1e/ ) {
+        my @lp = split /\x1e/, $line, 7;
+        return undef unless @lp == 7;
+        my ( $ok, $payload ) = _decode_b64_field( $lp[6] );
+        return undef unless $ok;
+
+        return {
+            epoch     => $lp[0],
+            type      => $lp[1],
+            tableid   => $lp[2],
+            file_path => $lp[3],
+            key       => $lp[4],
+            action    => $lp[5],
+            pos       => undef,
+            payload   => $payload,
+        };
+    }
+
+    return undef;
 }
 
 1;

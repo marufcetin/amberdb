@@ -2,7 +2,7 @@
 
 [Turkce Dokumantasyon](TR-Home) | [English Documentation](Home)
 
-Welcome to the technical reference encyclopedia for **AmberDB**. AmberDB is a high-performance, schema-driven NoSQL database engine for Perl built on top of Berkeley DB (`DB_File`), featuring precomputed inverted indexing, ACID-compliant transactions with Strict Two-Phase Locking (Strict 2PL), automatic crash recovery, and intelligent locale-aware text search.
+Welcome to the technical reference encyclopedia for **AmberDB** — **a high-performance, complete, all-in-one database platform built in Perl.** Contrary to libraries that wrap external servers, AmberDB is an end-to-end pure-Perl database platform designed to satisfy every database need of an application—ACID transactions (Strict 2PL), crash recovery, object/hash mapping, JOIN-free cross-table search, full-text search & AJAX autocomplete, faceted filtering, hot/cold priority ranking, TTL sessions/caches, localization, backups, and a standalone CLI—without requiring any external SQL server, search engine, session store, or cache daemon (`DB_File` is used minimally for fast reads and writes; AmberDB builds its own indexing system instead of using B-Tree).
 
 This wiki is organized as an **encyclopedic reference dictionary**. Each method, architectural concept, configuration flag, and physical file format is documented as an independent, deeply detailed entry with its parameters, return values, Big-O complexity, internal mechanics, and practical input/output examples.
 
@@ -182,7 +182,7 @@ AmberDB Architecture
 - [buffer_write](Flag-buffer_write) - Disk staging buffer write mode
 - [simple](Flag-simple) - Schemaless flat-store direct access mode
 - [no_write](Flag-no_write) - Read-only protection mode
-- [no_backup](Flag-no_backup) - Disables continuous CSV WAL logging
+- [no_backup](Flag-no_backup) - Disables continuous `.backup` journal logging
 - [jnktype](Flag-jnktype) - Tier query selection ('A', 'B', 'AB', 'BA')
 - [keys_only](Flag-keys_only) - Memory-efficient scalar ID pipeline
 - [use_simple](Flag-use_simple) - Key-value string key mode (up to 255 bytes)

@@ -10,7 +10,7 @@
 
 ## 1. Tanim ve Genel Bakis
 
-`set_index()`, yetkili ana `.db` veri tablosundaki kayitlari bastan sona tarayarak tum ikincil indeksleri (`.inx`, `.src`, `.fld`, `.fac`, `.slg`, `.ajw`, `.ajn`) sifirdan ve deterministik olarak yeniden insa eder. Oneri indeksleri icin ozel olarak `$tools->reindex_suggest($tablo)` metodu da kullanilabilir.
+`set_index()`, yetkili ana `.db` veri tablosundaki kayitlari bastan sona tarayarak tum ikincil indeksleri (`.inx`, `.src`, `.fld`, `.fac`, `.slg`, `.ajx`) sifirdan ve deterministik olarak yeniden insa eder. Oneri indeksleri icin ozel olarak `$tools->reindex_suggest($tablo)` metodu da kullanilabilir.
 
 ---
 
@@ -26,7 +26,7 @@ $tools->set_index(%secenekler);
 
 - `table`: Yeniden indekslenecek tekil tablo adi.
 - `tables`: Yeniden indekslenecek tablo listesi dizi referansi.
-- `ext`: Yalnizca belirli bir indeks uzantisini yeniden olusturma (orn: `'src'`, `'fac'` veya `'ajw'`).
+- `ext`: Yalnizca belirli bir indeks uzantisini yeniden olusturma (orn: `'src'`, `'fac'` veya `'ajx'`).
 
 ---
 

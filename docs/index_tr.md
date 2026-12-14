@@ -9,7 +9,7 @@
 [![Documentation](https://img.shields.io/badge/docs-GitHub_Pages-blue.svg)](https://marufcetin.github.io/amberdb/)
 [![GitHub Repository](https://img.shields.io/badge/GitHub-marufcetin%2Famberdb-181717?logo=github)](https://github.com/marufcetin/amberdb)
 
-**AmberDB**, Perl için geliştirilmiş yüksek başarımlı, şema odaklı ve gömülü (embedded) bir NoSQL veritabanı motorudur. Berkeley DB (`DB_File`) üzerinde $O(1)$ 64-bit ikili indeksleme dilimleme, ACID işlem (transaction) garantisi (Strict 2PL), SQL JOIN darboğazı olmaksızın JSON benzeri iç içe dizi kayıtları, facet filtreleme ve akıllı sıcak/soğuk junk katman mimarisi sunar.
+**AmberDB**, Perl ile geliştirilmiş yüksek performanslı, eksiksiz ve hepsi-bir-arada bir veritabanı platformudur. Harici servislere bağlanan bir sürücü olmak yerine; ACID işlemleri, JOIN gerektirmeyen tablolar arası aramayı, 1'e çok repeat blokları, AJAX otomatik tamamlamayı, facet filtrelemeyi, sıcak/soğuk öncelik sıralamasını, TTL oturum/önbellek yönetimini, çok dilli yerelleştirmeyi, yedeklemeyi ve bağımsız CLI konsolunu ayrı bir SQL, arama veya önbellek sunucusu gerektirmeden tek bir gömülü saf Perl paketinde birleştirir.
 
 ---
 
@@ -100,23 +100,23 @@ $adb->delete_id( "products", $id );
 
 ## Temel Mimari ve Yetenekler
 
-### 1. JOIN İhtiyacı Olmayan Hiyerarşik Kayıtlar
-Veriyi birden fazla ilişkisel tabloya bölüp okuma anında maliyetli SQL `JOIN` işlemleriyle birleştirmek yerine, AmberDB kayıtları doğal iç içe liste (array) ve sözlük (hash) biçiminde saklar. Bu yaklaşım Perl'in veri modeliyle birebir örtüşür ve maksimum okuma hızı sağlar.
+### 1. Saf Perl Tabanlı Özel Veritabanı Mimarisi
+AmberDB doğrudan Perl uygulamanızın içinde çalışır ve kendi ileri/ters indekslerini, önek/iç-ek ağaçlarını, sıralama yapılarını, facet'lerini, sıcak/soğuk akışlarını ve sorgu motorunu saf Perl ile uygular. `DB_File`'ı hızlı yazma/okuma amacıyla minimal düzeyde kullanır; B-Tree yerine kendi indeks sistemini oluşturur.
 
-### 2. 64-Bit Big-Endian İkili İndeksleme ($O(1)$)
+### 2. Belge Odaklı ve Esnek (Dizi Öncelikli Depolama)
+Daha hızlı işleme, daha küçük depolama alanı ve sonradan şema eklendiğinde sorunsuz geçiş için sade Perl dizileriyle (array) şemasız başlayabilir, gerektiğinde JSON benzeri iç içe hash ve listeler de kullanabilirsiniz. Tipli alanlar, doğrulama ve çoklu indeks sorgulama için şema bağlandığında (ve isteğe bağlı `inflate` / `deflate` hash eşlemesi kullanıldığında) dahi AmberDB kayıtları dahili olarak kompakt konumsal dizilere eşler.
+
+### 3. JOIN Olmadan Şema İlişkileri ve Repeat Bloklar
+Şema `rdbm` bağlantıları, indeksleme ve sorgu yürütme boyunca yabancı tabloları ana tablonun doğal blokları gibi ele alır; böylece maliyetli SQL `JOIN` işlemlerini ortadan kaldırır. Sipariş ve sipariş kalemleri gibi 1'e çok yapılarda ise şemadaki küçük bir yapılandırma (`repeat_start` / `repeat_ids`), tekrar eden alt satırların doğrudan ana kayıt içinde tutulmasını ve alt ID'lerin otomatik indekslenmesini sağlar — ayrı alt tablolar ve karmaşık `JOIN`'ler gerekmez.
+
+### 4. 64-Bit Big-Endian İkili İndeksleme ($O(1)$)
 Birincil ve ikincil indeksler sabit 8-byte Big-Endian paketlenmiş tamsayı tamponları (`Q*`) kullanır. Bu sayede milyonlarca kayıtta dahi $O(1)$ ikili dilimleme ve alt milisaniye seviyesinde sayfalama (pagination) elde edilir.
 
-### 3. ACID İşlemler ve Strict 2PL Güvencesi
+### 5. ACID İşlemler ve Strict 2PL Güvencesi
 Disk tabanlı geri alma günlüğü (`dbstore/journal/txn_*`) ve Strict Two-Phase Locking (Strict 2PL) kilit yönetimi ile tam ACID desteği sunulur. Süreç çökmelerinde kurtarma adımı otomatik LIFO geri alma (rollback) uygular.
 
-### 4. Yüksek Başarımlı Toplu (Batch) İşlemler
-Toplu veri aktarımı metodları (`insert_list`, `modify_list`, `delete_list`), ana `.db` dosyasını tek seferde açıp indeksleri tek geçişte birleştirerek tek tek kayıt döngülerine kıyasla 50x-100x kat daha yüksek veri işleme hızı sunar.
-
-### 5. Akıllı Sıcak / Soğuk Katmanlama (Junk Sistemi)
-Canlı kayıtlar (`.db`) ile geçmiş/arşiv verileri (`.jnk`) birbirinden fiziksel olarak ayrıştırılır; tek sorguda hibrit olarak taranabilir (`jnktype => 'A' | 'B' | 'AB' | 'BA'`).
-
-### 6. Kolonik Facet Filtreleme Motoru
-E-ticaret ve zengin ürün katalogları için bit düzeyinde küme kesişimleri ve çift yönlü sözlüklerle (`.unq`) harici bir arama sunucusuna ihtiyaç duymadan anlık kategori filtreleri üretir.
+### 6. Yüksek Başarımlı Toplu İşlemler, Facet Motoru ve Sıcak / Soğuk Katmanlama
+Toplu veri aktarımı metodları (`insert_list`, `modify_list`, `delete_list`) indeksleri tek geçişte birleştirerek 50x–100x daha hızlı içe aktarım sunar; kolonik facet indeksleme (`.fac`) anlık kategori filtreleri üretir ve sıcak/soğuk katmanlama (`.db` / `.jnk`) öncelik sıralamalı tek geçişli hibrit sorgular (`jnktype => 'A' | 'B' | 'AB' | 'BA'`) sağlar.
 
 ---
 

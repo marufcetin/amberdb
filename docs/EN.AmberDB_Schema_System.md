@@ -138,7 +138,7 @@ When `search_block`, `slug_block`, `junk_rules`, or `_resolve_field_value` resol
 | `table_dir => $sub` | Overrides the default `table/` subdirectory under `dbase_dir` (and `ramdisk_dir`). |
 | `use_section => 1` / `section` | Prefixes table/buffer/journal slots by logical section (e.g. multi-store or multi-warehouse isolation). |
 | `no_transact => 1` | Exempts the table from triggering transaction rollbacks on write errors. |
-| `no_backup => 1` | Disables daily CSV backup logging (`recs_back`). |
+| `no_backup => 1` | Disables daily Base64-TSV `.backup` journal logging (`recs_back`). Automatically set on Tier 3 (`use_ramdisk => 3`). |
 | `use_simple => 1` | Switches the table to schemaless key-value mode (see Section 8). |
 
 ---

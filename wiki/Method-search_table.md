@@ -10,7 +10,7 @@
 
 ## 1. Definition and Overview
 
-`search_table()` executes keyword searches matching query terms against inverted full-text index files (`.src`). It integrates deeply with `AmberDB::Locale` to provide language-aware text normalization, phonetic devoicing (`b/d/g` -> `p/t/k`), circumflex/accent unfolding (`â/î/û` -> `a/i/u`), apostrophe suffix stripping, prefix wildcarding (`*`), sorting, pagination, and `keys_only` scalar extraction pipelines.
+`search_table()` executes keyword searches matching query terms against inverted full-text index files (`.src`). It integrates deeply with `AmberDB::Locale` to provide language-aware text normalization, word-final phonetic devoicing (`b$/d$/g$` -> `p/t/k`), circumflex/accent unfolding (`â/î/û` -> `a/i/u`), apostrophe suffix splitting, prefix wildcarding (`*`), sorting, pagination, and `keys_only` scalar extraction pipelines.
 
 ---
 

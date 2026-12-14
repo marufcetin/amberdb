@@ -2,7 +2,7 @@
 
 [Turkce Dokumantasyon](TR-Home) | [English Documentation](Home)
 
-**AmberDB** teknik referans ansiklopedisine hos geldiniz. AmberDB, Perl programlama dili icin gelistirilmis; Berkeley DB (`DB_File`) uzerinde calisan, sema gudumlu (schema-driven), onceden hesaplanmis ters indekslemeye (precomputed inverted indexing), Strict 2PL kilit destekli ACID islem motoruna, otomatik cokme kurtarmasina ve yerel dil duyarlı akilli metin aramasina sahip yuksek basarimli bir NoSQL veritabanidir.
+**AmberDB** teknik referans ansiklopedisine hos geldiniz — **Perl ile gelistirilmis yuksek performansli, eksiksiz, hepsi-bir-arada bir veritabani platformu.** Harici sunucular icin birer surucu veya sarmalayici olarak calisan kutuphanelerin aksine AmberDB, bir uygulamanin tum veritabani ihtiyaclarini — Strict 2PL destekli ACID islemler, cokme kurtarma, nesne/hash esleme, JOIN'siz tablolar arasi arama, tam metin arama ve AJAX otomatik tamamlama, facet filtreleme, sicak/soguk oncelik siralamasi, TTL oturum/onbellek yonetimi, cok dilli metin isleme, yedekleme ve bagimsiz CLI konsolu — ayri bir SQL sunucusu, arama motoru, oturum deposu veya onbellek servisi gerektirmeden tek bir gomulu saf Perl platformunda karsilar (`DB_File` hizli yazma/okuma amaciyla minimal kullanilir; B-Tree yerine kendi indeks sistemini olusturur).
 
 Bu wiki, **ansiklopedik bir kavram ve fonksiyon sozluk yapisinda** duzenlenmistir. Her bir metot, mimari kavram, yapilandirma bayragi ve fiziksel dosya formati bagimsiz bir madde olarak parametreleri, donus tipleri, Big-O karmasikligi, ic calisma mekanizmasi ve girdi/cikti ornekleriyle ele alinmistir.
 
@@ -14,7 +14,7 @@ Bu wiki, **ansiklopedik bir kavram ve fonksiyon sozluk yapisinda** duzenlenmisti
 - **Temel Kavramlar:** [BerkeleyDB (DB_File) Motoru](TR-Concept-Berkeley-DB) | [AmberDB Tablo Semasi](TR-Concept-Table-Schema) | [Global Bayraklar](TR-Concept-Global-Flags) | [Tablo Sema Bayraklari](TR-Concept-Schema-Flags) | [Dizin Yapilandirmasi](TR-Concept-Directory-Structure) | [Dosya Yapisi (Uzantilar)](TR-Concept-File-Structure) | [Tekrarli Genisleyen Bloklar](TR-Concept-Repeat-Blocks) | [Otomatik ID](TR-Concept-Auto-ID) | [Metin Anahtarlar & Basit Mod](TR-Concept-ASCII-ID) | [Iliskisel Kayitlar](TR-Concept-Relational-Records) | [Kayit Anatomisi](TR-Concept-Record-Anatomy) | [JOIN-Free Mimari](TR-Concept-JOIN-Free-Architecture) | [Strict 2PL Kilitleri](TR-Concept-Strict-2PL-Locking) | [Ajax Oneri & Tamamlama](TR-Concept-Query-Suggestion-Ajax)
 - **Temel Metotlar:** [new](TR-Method-new) | [config](TR-Method-config) | [insert_id](TR-Method-insert_id) | [read_id](TR-Method-read_id) | [read_all](TR-Method-read_all) | [modify_id](TR-Method-modify_id) | [delete_id](TR-Method-delete_id) | [field_fetch](TR-Method-field_fetch) | [search_table](TR-Method-search_table) | [suggest_table](TR-Method-suggest_table) | [facet_menu](TR-Method-facet_menu) | [transact_start](TR-Method-transact_start) | [flock_open](TR-Method-flock_open)
 - **One Cikan Bayraklar:** [log_owner](TR-Flag-log_owner) | [use_counter](TR-Flag-use_counter) | [use_junk](TR-Flag-use_junk) | [keep_deleted](TR-Flag-keep_deleted) | [auto_id](TR-Flag-auto_id) | [buffer_write](TR-Flag-buffer_write) | [simple](TR-Flag-simple) | [jnktype](TR-Flag-jnktype) | [keys_only](TR-Flag-keys_only)
-- **Dosya Turleri:** [.db](TR-File-db) | [.table](TR-File-table) | [.inx](TR-File-inx) | [.fld](TR-File-fld) | [.src](TR-File-src) | [.fac](TR-File-fac) | [.slg](TR-File-slg) | [.ajw](TR-File-ajw) | [.ajn](TR-File-ajn) | [.amberdb](TR-File-amberdb) | [.csv](TR-File-csv)
+- **Dosya Turleri:** [.db](TR-File-db) | [.table](TR-File-table) | [.inx](TR-File-inx) | [.fld](TR-File-fld) | [.src](TR-File-src) | [.fac](TR-File-fac) | [.slg](TR-File-slg) | [.ajx](TR-File-ajx) | [.amberdb](TR-File-amberdb) | [.csv](TR-File-csv)
 
 ---
 
@@ -50,7 +50,7 @@ Bu wiki, **ansiklopedik bir kavram ve fonksiyon sozluk yapisinda** duzenlenmisti
 AmberDB Mimari Yapisi
  Depolama Motoru (Berkeley DB DB_File Hash)
     Yetkili Ana Veri: .db, .del, .aut, .cnt
-    Turetilmis Ikincil Indeksler: .inx, .fld, .src, .fac, .slg, .ajw, .ajn
+    Turetilmis Ikincil Indeksler: .inx, .fld, .src, .fac, .slg, .ajx
  Sema Katmani (.table, .dbase, bellek ici table_attr)
  Eszamanlilik ve ACID (Strict 2PL, OS flock, Undo-Journal)
  Indeksleme Alt Sistemi (8-byte paketli Q>*, kolon bitsetleri, dil motoru)
@@ -85,7 +85,7 @@ AmberDB Mimari Yapisi
 - [Katmanli Sicak/Soguk Depolama ve Junk Indeksleme](TR-Concept-Tiered-Junk-Indexing)
 - [Kolon Tabanli Ayrık Facet Filtreleme](TR-Concept-Disjunctive-Faceting)
 - [Fonetik Aksan Arama ve Dil Normalizasyonu](TR-Concept-Phonetic-Accent-Search)
-- [Ajax Arama Onerisi ve Otomatik Tamamlama Motoru (.ajw, .ajn)](TR-Concept-Query-Suggestion-Ajax)
+- [Ajax Arama Onerisi ve Otomatik Tamamlama Motoru (.ajx)](TR-Concept-Query-Suggestion-Ajax)
 - [2-Sutunlu Surekli Kurtarma ve .amberdb Arsivleme](TR-Concept-2-Pillar-Disaster-Recovery)
 - [RAM-Disk (tmpfs / APFS / ImDisk) Paylasimli Bellek Hizlandirmasi](TR-Concept-RAM-Disk-Acceleration)
 - [Gocsuz Bellek Ici Dinamik Sema Mutasyonu](TR-Concept-In-Memory-Schema-Mutation)
@@ -117,7 +117,7 @@ AmberDB Mimari Yapisi
 - [field_fetch](TR-Method-field_fetch) - .fld ters indeksi uzerinden birebir esleme
 - [field_filter](TR-Method-field_filter) - Cok bloklu AND/OR filtreleme
 - [search_table](TR-Method-search_table) - .src indeksi ile tam metin arama
-- [suggest_table](TR-Method-suggest_table) - .ajw/.ajn ile Ajax anlik arama cubugu ve cok kelimeli tamamlama onerileri
+- [suggest_table](TR-Method-suggest_table) - .ajx ile Ajax anlik arama cubugu ve cok kelimeli tamamlama onerileri
 - [facet_menu](TR-Method-facet_menu) - Cok boyutlu dinamik filtre menusu uretimi
 - [field_fltkeys](TR-Method-field_fltkeys) - Tek blok icin facet sayimlari
 - [field_allfltkeys](TR-Method-field_allfltkeys) - Coklu blok facet toplama
@@ -196,8 +196,7 @@ AmberDB Mimari Yapisi
 - [.src](TR-File-src) - Kelime duzeyinde tam metin arama indeksi
 - [.fac](TR-File-fac) - Kolon tabanli facet bitset indeksi
 - [.slg](TR-File-slg) - Cift yonlu URL slug haritalama dosyasi
-- [.ajw](TR-File-ajw) - Ajax kelime onek (prefix) frekans arama onerisi indeksi
-- [.ajn](TR-File-ajn) - N-gram ardisik kelime gecis frekans tablosu indeksi
+- [.ajx](TR-File-ajx) - Birlesik Ajax kelime onek (`w:*`) ve ardisik kelime gecis (`n:*`) arama onerisi indeksi
 - [.unq](TR-File-unq) - Cift yonlu sozluk ve tekillik indeksi dosyasi
 - [.del](TR-File-del) - Yumusak silinmis kayitlar arşivi
 - [.aut](TR-File-aut) - Kullanici kronolojik denetim izi gunlugu

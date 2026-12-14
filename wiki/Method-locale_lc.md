@@ -27,8 +27,14 @@ my $lower = $locale->lc($text);
 ## 3. Practical Code Example
 
 ```perl
-my $adb = AmberDB->new(cfg => { language => "tr" });
-my $result = $adb->lc("İSTANBUL VE IĞDIR");
+# Spanish
+my $adb_es = AmberDB->new(cfg => { language => "es" });
+my $res_es = $adb_es->lc("ESPAÑA AÑO NIÑO");
+# Returns: "españa año niño"
+
+# Turkish (special dotted/dotless I handling)
+my $adb_tr = AmberDB->new(cfg => { language => "tr" });
+my $res_tr = $adb_tr->lc("İSTANBUL VE IĞDIR");
 # Returns: "istanbul ve ığdır"
 ```
 

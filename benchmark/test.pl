@@ -37,7 +37,8 @@ foreach my $arg (@ARGV) {
 
 my $motor_name = lc( $args{motor} || $args{engine} || 'amberdb' );
 my $total      = int( $args{total} || $args{limit} || 1000 );
-my $with_index = ($args{with_index} || $args{indexed}) ? 1 : 0;
+my $with_index = 1;
+my $warmup     = $args{warmup} ? 1 : 0;
 my $random_mode= ($args{random} || $args{rand}) ? 1 : 0;
 my $seed       = int( $args{seed} || 2026 );
 srand($seed) if $random_mode;
@@ -144,15 +145,32 @@ if ($action ne 'read') {
 print "[CONNECT] Opening completely fresh read session on pre-written disk data...\n";
 $driver->open_for_read();
 
+# Load pre-generated shared random queries (or generate via prepare_queries.pl if missing)
+my $results_dir  = File::Spec->catfile( $Bin, 'results' );
+make_path($results_dir) unless -d $results_dir;
+my $queries_file = $args{queries} || File::Spec->catfile( $results_dir, "queries_${total}.json" );
+if (! -f $queries_file) {
+    my $prep_script = File::Spec->catfile( $Bin, 'prepare_queries.pl' );
+    my $prep_rc = system(qq{"$^X" "$prep_script" total=$total seed=$seed master="$master_tsv" output="$queries_file"});
+    die "[ERROR] Failed to generate pre-process queries: $prep_rc\n" if $prep_rc != 0 || ! -f $queries_file;
+}
+my $pre_queries;
+{
+    open my $qfh, '<:encoding(UTF-8)', $queries_file or die "Cannot read $queries_file: $!";
+    my $q_content = do { local $/; <$qfh> };
+    close $qfh;
+    $pre_queries = JSON::PP->new->utf8->decode($q_content) or die "Invalid JSON in $queries_file\n";
+}
+
 # -----------------------------------------------------------------------------
-# STEP 4: Point Read Latency Benchmark (1,000 Random ID Queries)
+# STEP 4: Point Read Latency Benchmark (Pre-Generated Random ID Queries)
 # -----------------------------------------------------------------------------
-my $read_queries = $total >= 1000 ? 1000 : $total;
-print "[4/5] Benchmarking Random Point Reads ($read_queries queries) ...\n";
+my $point_ids    = $pre_queries->{point_read_ids} || [];
+my $read_queries = scalar @$point_ids;
+print "[4/5] Benchmarking Random Point Reads ($read_queries queries from $queries_file) ...\n";
 
 my @latencies_us;
-for (1 .. $read_queries) {
-    my $target_id = int(rand($total)) + 1;
+foreach my $target_id (@$point_ids) {
     my $t0 = time();
     my $row = $driver->point_read($target_id);
     my $us = (time() - $t0) * 1_000_000;
@@ -173,9 +191,6 @@ print sprintf("      -> Latency   : Avg=%s us, Min=%s us, P95=%s us, Max=%s us\n
 # -----------------------------------------------------------------------------
 # STEP 5: Filters, Single-Block field_fetch, and Omnibox Search (FULL RECORDS)
 # -----------------------------------------------------------------------------
-my $results_dir = File::Spec->catfile( $Bin, 'results' );
-make_path($results_dir) unless -d $results_dir;
-
 my $audit_file = File::Spec->catfile( $results_dir, "${motor_name}_${total}_audit.txt" );
 open my $afh, '>:encoding(UTF-8)', $audit_file or warn "Cannot write $audit_file: $!\n";
 
@@ -195,19 +210,17 @@ sub dump_audit_records {
     print $fh "\n";
 }
 
-# Warmup pass to eliminate cold disk page-fault spikes (standard DB benchmark practice)
-eval {
-    $driver->paginated_read_all(0, 1);
-    $driver->fulltext_search("movie");
-};
+# Optional warmup pass (only when -warmup is explicitly requested)
+if ($warmup) {
+    eval {
+        $driver->paginated_read_all(0, 1);
+        $driver->fulltext_search("movie");
+    };
+}
 
-# Seed PRNG before random queries and offsets if random_mode is active
-srand($seed) if $random_mode;
-
-# A) Paginated Full Table Scan: read_all (3/4 proportional random range: 70% - 80%, limit: 20)
-my $offset_ratio = $random_mode ? (0.70 + rand(0.10)) : 0.75;
-my $offset_start = int($total * $offset_ratio);
-my $offset_limit = 20;
+# A) Paginated Full Table Scan: read_all (Pre-generated random offset, limit: 20)
+my $offset_start = $pre_queries->{offset_start};
+my $offset_limit = $pre_queries->{offset_limit} || 20;
 my $t_ra0 = time();
 my $res_ra = $driver->paginated_read_all($offset_start, $offset_limit);
 my $ra_duration_ms = sprintf("%.2f", (time() - $t_ra0) * 1000);
@@ -222,120 +235,18 @@ print sprintf("         * Scanned %s total -> Returned %s FULL Records in %s ms\
 dump_audit_records($afh, "Paginated Scan (offset=$offset_start, limit=$offset_limit)", $ra_duration_ms, $ra_records);
 
 # -----------------------------------------------------------------------------
-# DYNAMIC QUERY TARGET RESOLUTION (Adapts dynamically to the dataset limit)
+# PRE-GENERATED SHARED QUERY TARGETS (Identical across all engines)
 # -----------------------------------------------------------------------------
-my ($target_director, $target_dir_id);
-my ($filter_dir_name, $filter_dir_id, $filter_genre_name, $filter_year_min);
-my ($mw_title_word, $mw_dir_word, $mw_query);
-my @omnibox_queries;
-
-if ($random_mode) {
-    my %dir_counts;
-    my %dir_id_to_name = map { $_->[0] => $_->[1] } @{ $norm_data->{directors} };
-    for my $m (@{ $norm_data->{movies} }) {
-        my $n = $dir_id_to_name{ $m->[3] } // '';
-        $dir_counts{ $m->[3] }++ if $m->[3] && $n !~ /unknown/i;
-    }
-    my @eligible_dirs = sort grep { $dir_counts{$_} && $dir_counts{$_} >= 5 } keys %dir_counts;
-    @eligible_dirs = sort keys %dir_counts unless @eligible_dirs;
-
-    $target_dir_id   = $eligible_dirs[ int(rand(@eligible_dirs)) ];
-    $target_director = $dir_id_to_name{$target_dir_id} // 'Director';
-    $filter_dir_id   = $target_dir_id;
-    $filter_dir_name = $target_director;
-
-    my @dir_movies = grep { $_->[3] == $target_dir_id } @{ $norm_data->{movies} };
-    my $sample_m   = $dir_movies[ int(rand(@dir_movies)) ] // $norm_data->{movies}->[0];
-
-    my %gen_id_to_name = map { $_->[0] => $_->[1] } @{ $norm_data->{genres} };
-    my $g_id = (split /,/, $sample_m->[7] // '')[0] // 1;
-    $filter_genre_name = $gen_id_to_name{$g_id} // 'Drama';
-    $filter_year_min   = $sample_m->[5] ? ($sample_m->[5] - 5) : 1980;
-
-    my @words = grep { length($_) >= 3 && $_ !~ /^(the|and|for|with|from|der|die|das|und|les|des|une)$/i } split(/\s+/, $sample_m->[2] // '');
-    $mw_title_word = $words[0] // 'Movie';
-    my @dir_words  = grep { length($_) >= 3 } split(/\s+/, $target_director);
-    $mw_dir_word   = $dir_words[-1] // $target_director;
-
-    @omnibox_queries = ();
-    for my $i (1 .. 3) {
-        for (1 .. 100) {
-            my $cand = $norm_data->{movies}->[ int(rand(@{ $norm_data->{movies} })) ];
-            my $cand_dir = $dir_id_to_name{ $cand->[3] } // '';
-            my @c_words = grep { length($_) >= 3 && $_ !~ /^(the|and|for|with|from|der|die|das|und|les|des|une)$/i } split(/\s+/, $cand->[2] // '');
-            if ($cand_dir && $cand_dir !~ /unknown/i && @c_words && $cand->[5] && $cand->[5] > 1920) {
-                my @d_parts = grep { length($_) >= 3 } split(/\s+/, $cand_dir);
-                my $d_last = $d_parts[-1] // $cand_dir;
-                push @omnibox_queries, lc("$d_last " . $cand->[5] . " " . $c_words[0]);
-                last;
-            }
-        }
-    }
-}
-elsif (exists $norm_data->{dir_map}{'Christopher Nolan'}) {
-    $target_director   = 'Christopher Nolan';
-    $target_dir_id     = $norm_data->{dir_map}{'Christopher Nolan'};
-    $filter_dir_name   = 'Christopher Nolan';
-    $filter_dir_id     = $target_dir_id;
-    $filter_genre_name = 'Action';
-    $filter_year_min   = 2000;
-    $mw_title_word     = 'Dark';
-    $mw_dir_word       = 'Nolan';
-    @omnibox_queries   = ('seven samurai 1954', 'nolan 2010 inception', 'tarantino pulp fiction');
-}
-elsif (exists $norm_data->{dir_map}{'Quentin Tarantino'}) {
-    $target_director   = 'Quentin Tarantino';
-    $target_dir_id     = $norm_data->{dir_map}{'Quentin Tarantino'};
-    $filter_dir_name   = 'Quentin Tarantino';
-    $filter_dir_id     = $target_dir_id;
-    $filter_genre_name = 'Crime';
-    $filter_year_min   = 1990;
-    $mw_title_word     = 'Pulp';
-    $mw_dir_word       = 'Tarantino';
-    @omnibox_queries   = ('tarantino pulp fiction', 'seven samurai 1954', 'reservoir dogs 1992');
-}
-elsif (exists $norm_data->{dir_map}{'Charles Chaplin'} && grep { $_->[3] == $norm_data->{dir_map}{'Charles Chaplin'} } @{ $norm_data->{movies} }) {
-    $target_director   = 'Charles Chaplin';
-    $target_dir_id     = $norm_data->{dir_map}{'Charles Chaplin'};
-    $filter_dir_name   = 'Charles Chaplin';
-    $filter_dir_id     = $target_dir_id;
-    $filter_genre_name = 'Comedy';
-    $filter_year_min   = 1910;
-    $mw_title_word     = 'Kid';
-    $mw_dir_word       = 'Chaplin';
-    @omnibox_queries   = ('chaplin 1921 kid', 'murnau 1922 nosferatu', 'caligari 1920 cabinet');
-}
-else {
-    my %dir_counts;
-    my %dir_id_to_name = map { $_->[0] => $_->[1] } @{ $norm_data->{directors} };
-    for my $m (@{ $norm_data->{movies} }) {
-        my $n = $dir_id_to_name{ $m->[3] } // '';
-        $dir_counts{ $m->[3] }++ if $m->[3] && $n !~ /unknown/i;
-    }
-    my ($best_dir_id) = sort { $dir_counts{$b} <=> $dir_counts{$a} } keys %dir_counts;
-    $target_dir_id   = $best_dir_id // 1;
-    $target_director = $dir_id_to_name{$target_dir_id} // 'Director';
-    $filter_dir_id   = $target_dir_id;
-    $filter_dir_name = $target_director;
-
-    my ($sample_m) = grep { $_->[3] == $target_dir_id && $_->[2] =~ /[a-zA-Z]{3,}/ } @{ $norm_data->{movies} };
-    $sample_m //= (grep { $_->[3] == $target_dir_id } @{ $norm_data->{movies} })[0] // $norm_data->{movies}->[0];
-
-    my @words = grep { length($_) >= 3 && $_ !~ /^(the|and|for|with|from|der|die|das|und)$/i } split(/\s+/, $sample_m->[2] // '');
-    $mw_title_word   = $words[0] // 'Movie';
-    my @dir_words    = grep { length($_) >= 3 } split(/\s+/, $target_director);
-    $mw_dir_word     = $dir_words[-1] // $target_director;
-    $filter_year_min = $sample_m->[5] ? ($sample_m->[5] - 2) : 1900;
-
-    my $g_id = (split /,/, $sample_m->[7] // '')[0] // 1;
-    my %gen_id_to_name = map { $_->[0] => $_->[1] } @{ $norm_data->{genres} };
-    $filter_genre_name = $gen_id_to_name{$g_id} // 'Drama';
-
-    @omnibox_queries = (
-        lc("$mw_dir_word " . ($sample_m->[5] // 1910) . " $mw_title_word"),
-    );
-}
-$mw_query = "$mw_title_word $mw_dir_word";
+my $target_director   = $pre_queries->{target_director};
+my $target_dir_id     = $pre_queries->{target_dir_id};
+my $filter_dir_name   = $pre_queries->{filter_dir_name};
+my $filter_dir_id     = $pre_queries->{filter_dir_id};
+my $filter_genre_name = $pre_queries->{filter_genre_name};
+my $filter_year_min   = $pre_queries->{filter_year_min};
+my $mw_title_word     = $pre_queries->{mw_title_word};
+my $mw_dir_word       = $pre_queries->{mw_dir_word};
+my $mw_query          = $pre_queries->{mw_query};
+my @omnibox_queries   = @{ $pre_queries->{omnibox_queries} || [] };
 
 # B) Single-Block Fetch: Director Movies (field_fetch) - start: 0, limit: 20
 my $t_ff0 = time();

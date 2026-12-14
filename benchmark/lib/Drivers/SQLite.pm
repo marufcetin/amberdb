@@ -33,9 +33,9 @@ sub init {
         sqlite_unicode => 1,
     });
 
-    # Standard Disk-based SQLite settings
+    # Strict Disk-based SQLite settings (force physical fsync, no deferred OS write-back)
     $dbh->do("PRAGMA journal_mode = WAL;");
-    $dbh->do("PRAGMA synchronous = NORMAL;");
+    $dbh->do("PRAGMA synchronous = FULL;");
 
     if ($with_index) {
         # 1. Normalized Reference Tables
@@ -154,7 +154,10 @@ sub open_for_read {
         AutoCommit => 1,
         sqlite_unicode => 1,
     });
-    $dbh->do("PRAGMA synchronous = NORMAL;");
+    $dbh->do("PRAGMA synchronous = FULL;");
+    # Disable SQLite's internal connection page cache for cold physical disk reads
+    $dbh->do("PRAGMA cache_size = 0;");
+    $dbh->do("PRAGMA temp_store = FILE;");
 
     # Check if FTS5 table exists
     my $has_fts5 = eval { $dbh->do("SELECT 1 FROM movies_fts LIMIT 1;"); 1 } ? 1 : 0;
@@ -218,6 +221,8 @@ sub ingest {
         }
 
         $dbh->commit;
+        $dbh->do("ANALYZE;");
+        $dbh->do("PRAGMA wal_checkpoint(TRUNCATE);");
         return { records_inserted => $inserted };
     }
     else {
@@ -232,6 +237,8 @@ sub ingest {
             $inserted++;
         }
         $dbh->commit;
+        $dbh->do("ANALYZE;");
+        $dbh->do("PRAGMA wal_checkpoint(TRUNCATE);");
         return { records_inserted => $inserted };
     }
 }

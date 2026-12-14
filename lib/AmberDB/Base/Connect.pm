@@ -4,6 +4,7 @@ use 5.016;
 use warnings;
 use Carp qw(croak cluck);
 use Digest::SHA qw(sha256_hex hmac_sha256);
+use AmberDB::Base::OS;
 
 our $VERSION      = '5.26.7';
 my $CREATED       = '2026-12-05';
@@ -18,7 +19,7 @@ sub _random_bytes {
     my ($len) = @_;
 
     # 1. Native Windows (MSWin32): RtlGenRandom via Win32::API
-    if ( $^O eq 'MSWin32' ) {
+    if ( AmberDB::Base::OS::os_is_win32() ) {
         unless ($_rtlgenrand) {
             if ( eval { require Win32::API; 1 } ) {
                 $_rtlgenrand = Win32::API->new( 'advapi32', 'SystemFunction036', 'PN', 'I' );
@@ -190,11 +191,14 @@ sub _save_connect_config {
     require JSON::PP;
     my $json = JSON::PP->new->utf8(1)->canonical(1)->pretty(1)->encode($data);
 
-    if ( open my $fh, '>', $file ) {
+    # Atomic replace: readers never see a half-written connect.pl
+    my $tmp = "$file.$$.tmp";
+    if ( open my $fh, '>', $tmp ) {
         print $fh $json;
         close $fh;
-        chmod 0600, $file;
-        return 1;
+        chmod 0600, $tmp;
+        return 1 if $self->os_atomic_rename( $tmp, $file );
+        unlink $tmp;
     }
     return 0;
 }
@@ -347,7 +351,9 @@ sub connect {
 
     # Bootstrap connect.pl on first connection if missing or empty
     if ( !$connect_cfg || !ref($connect_cfg->{users}) || !keys %{ $connect_cfg->{users} } ) {
+        # keep identity fields (instance_id, ramdisk_key, ramdisk_path) written by ramdisk_resolve
         $connect_cfg = {
+            %{ $connect_cfg || {} },
             database   => $database,
             created_at => time(),
             users      => {

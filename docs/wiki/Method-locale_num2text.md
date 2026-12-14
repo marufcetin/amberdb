@@ -25,8 +25,19 @@ my $words = $adb->num2text($number);
 ## 3. Practical Code Example
 
 ```perl
-my $adb = AmberDB->new(cfg => { language => "tr" });
-my $text = $adb->num2text(1250.75);
+# English
+my $adb_en = AmberDB->new(cfg => { language => "en" });
+my $text_en = $adb_en->num2text(1250.75);
+# Returns: "One Thousand Two Hundred Fifty USD Seventy Five cent"
+
+# German
+my $adb_de = AmberDB->new(cfg => { language => "de" });
+my $text_de = $adb_de->num2text(1250.75);
+# Returns: "Eins Tausend Zwei Hundert Fünfzig EUR Siebzig Fünf Cent"
+
+# Turkish
+my $adb_tr = AmberDB->new(cfg => { language => "tr" });
+my $text_tr = $adb_tr->num2text(1250.75);
 # Returns: "bin iki yüz elli lira yetmiş beş kuruş"
 ```
 

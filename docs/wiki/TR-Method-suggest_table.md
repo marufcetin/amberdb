@@ -12,7 +12,7 @@
 
 `suggest_table()`, Ajax arama cubuklari, anlik arama (instant search) ve typeahead arayuz bilesenleri icin tasarlanmis, mikro-saniye yanit sureli yerel sorgu tamamlama metodudur. 
 
-Tablonun `.ajw` (Word Prefix Index) ve `.ajn` (Next Word Transition Index) indekslerini kullanarak tek kelimelik onek tamamlamalari, son kelime onek eslesmelerini ve zincirleme ardisik n-gram kelime gecislerini uretir.
+Tablonun birlesik `.ajx` indeksini (`w:*` kelime onekleri ve `n:*` ardisik kelime gecisleri) kullanarak tek kelimelik onek tamamlamalari, son kelime onek eslesmelerini ve zincirleme ardisik n-gram kelime gecislerini uretir.
 
 ---
 
@@ -41,14 +41,14 @@ my @oneriler = $adb->suggest_table($tablo_adi, $sorgu, [%secenekler]);
 ## 4. Calisma Mantigi
 
 1. **Tek Kelimelik Girdiler (Orn: `"sek"` veya `"şek"`):**
-   - `.ajw` tablosundan 2-12 karakter arasi onek sorgusu yapar.
+   - `.ajx` dosyasinda `w:<onek>` anahtari uzerinden 2-12 karakter arasi onek sorgusu yapar.
    - Hem yerel Unicode karakterleri (`ç, ğ, ı, ö, ş, ü`) hem de 7-bit ASCII-folded varyasyonlari esler (`"şeker"` bulunur).
 2. **Boslukla Biten Girdiler (Orn: `"orhan "`):**
-   - Son kelime olan `"orhan"` icin `.ajn` tablosuna bakarak en yuksek frekansli ardil kelimeleri (`"pamuk"`, `"kemal"`) tespit eder.
+   - Son kelime olan `"orhan"` icin `.ajx` icindeki `n:orhan` kaydina bakarak en yuksek frekansli ardil kelimeleri (`"pamuk"`, `"kemal"`) tespit eder.
    - `"orhan pamuk"`, `"orhan kemal"` seklinde tamamlanmis cumleler uretir.
 3. **Cok Kelimeli ve Devam Eden Girdiler (Orn: `"orhan pamuk m"`):**
    - Onceki kelimeler (`"orhan pamuk"`) ile son oneki (`"m"`) birlestirir.
-   - `.ajn` uzerinden `"pamuk"` sonrasinda gelen ve `"m"` ile baslayan adaylari (`"masumiyet"`) bulup `"orhan pamuk masumiyet"` tam cumlesini dondurur.
+   - `.ajx` icindeki `n:pamuk` kaydi uzerinden `"pamuk"` sonrasinda gelen ve `"m"` ile baslayan adaylari (`"masumiyet"`) bulup `"orhan pamuk masumiyet"` tam cumlesini dondurur.
 
 ---
 
@@ -83,7 +83,6 @@ my @liste4 = $adb->suggest_table("catalog_books", "ahmet", limit => 5);
 ## 7. Iliskili Maddeler ve Bakiniz
 
 - [Kavram: Ajax Arama Onerisi ve Otomatik Tamamlama](TR-Concept-Query-Suggestion-Ajax)
-- [Dosya: .ajw (Word Prefix Index)](TR-File-ajw)
-- [Dosya: .ajn (Next Word Transition Index)](TR-File-ajn)
+- [Dosya: .ajx (Birlesik Ajax Arama Onerisi Indeksi)](TR-File-ajx)
 - [Metot: search_table](TR-Method-search_table)
 - [Metot: set_index](TR-Method-set_index)

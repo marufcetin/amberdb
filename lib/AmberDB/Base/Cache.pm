@@ -175,7 +175,7 @@ sub buffer_write {
     }
     close $TMP;
 
-    rename( $tmp_path, $target_path );
+    $self->os_atomic_rename( $tmp_path, $target_path );
     return 1;
 }
 

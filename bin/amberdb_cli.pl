@@ -33,6 +33,7 @@ BEGIN {
 }
 
 use AmberDB;
+use AmberDB::Base::OS;
 use AmberDB::Tools;
 
 $| = 1;
@@ -1537,7 +1538,7 @@ if ( defined $opt_action && ( $opt_action eq 'setup' || $opt_action eq 'ramdisk'
         my $size  = delete $method_args{size}  // shift @pos_args // '512M';
         my $drive = delete $method_args{drive} // shift @pos_args // 'R:';
 
-        my $is_win = ( $^O eq 'MSWin32' || $^O eq 'msys' || $^O eq 'cygwin' );
+        my $is_win = AmberDB::Base::OS::os_is_win_shell();
 
         if ($is_win) {
             my $script_bin = eval { abs_path(dirname(__FILE__)) } // dirname(__FILE__) // '.';

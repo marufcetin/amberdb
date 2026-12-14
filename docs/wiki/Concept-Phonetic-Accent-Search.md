@@ -12,56 +12,57 @@
 
 **Phonetic Accent Search and Linguistic Normalization** is AmberDB's integrated full-text keyword indexing and querying subsystem (`.src` files).
 
-Unlike standard search engines that require heavy external search daemons (like Elasticsearch or Solr), AmberDB embeds full-text search directly into the database engine, augmented with deep linguistic intelligence across 9 supported languages (`en`, `tr`, `de`, `fr`, `es`, `ja`, `ru`, `ar`, `az`).
+Unlike standard search engines that require heavy external search daemons (like Elasticsearch or Solr), AmberDB embeds full-text search directly into the database engine, augmented with deep linguistic intelligence across 8 supported languages beyond `gb` and `en` (`tr`, `de`, `fr`, `es`, `ja`, `ru`, `ar`, `az`).
 
 ```text
 AmberDB Token Normalization Pipeline
-Raw Input: "Ahmet'in Âlâ Kitâbı & Dağcı Çadırı"
+Raw Input: "Müller's Café & Bücher"        (or TR: "Murad'ın Âlâ Kitabı & Dağcı")
                       
-1. Apostrophe Stop-Word Stripping > "Ahmet Âlâ Kitâbı Dağcı Çadırı"
+1. Apostrophe Suffix Splitting     > "Muller Mullers Cafe Bucher" / "Murad Muradin Âlâ Kitabı Dağcı"
                       
-2. Circumflex / Accent Unfolding  > "ahmet ala kitabi dagci cadiri"
+2. Accent & Umlaut Unfolding       > "mueller muellers cafe buecher" / "murad muradin ala kitabi dagci"
                       
-3. Phonetic Devoicing (b/d/g->p/t/k) > "ahmet ala kitapi takci catiri"
+3. Final Devoicing (b/d/g->p/t/k$) > "mueller muellers cafe buecher" / "murat muradin ala kitabi dagci"
                       
-4. Inverted Token Indexing (.src) > Instant multi-variant matching
+4. Inverted Token Indexing (.src)  > Instant multi-variant matching
 ```
 
 ---
 
 ## 2. Core Linguistic Capabilities
 
-1. **Circumflex & Accent Unfolding:** Automatically normalizes diacritical characters (e.g. `â/î/û` -> `a/i/u`, `é/è/ê` -> `e`, `ä/ö/ü` -> `ae/oe/ue` or `a/o/u`). Searching `"ala"` matches `"Âlâ"`.
-2. **Phonetic Devoicing (Voiced to Voiceless Harmonization):** Normalizes voiced consonants (`b/d/g/c` -> `p/t/k/c`). Searching `"kitap"` matches `"kitabı"`.
-3. **Language-Specific Case Folding:** Correctly handles challenging locale boundaries, such as Turkish dotless/dotted `ı/I` and `i/İ`, preventing standard ASCII lowercase corruption.
-4. **Apostrophe Suffix Removal:** Automatically strips grammatical suffixes (e.g. `"Ahmet'in"`, `"İstanbul'da"` -> `"ahmet"`, `"istanbul"`).
-5. **Prefix Wildcard Matching:** Supports wildcard searches (e.g. `"kulak*"` matching `"kulaklık"`, `"kulaklığı"`).
+1. **Circumflex & Accent Unfolding:** Automatically normalizes diacritical characters (e.g. `é/è/ê` -> `e`, `ñ` -> `n`, `â/î/û` -> `a/i/u`, German `ä/ö/ü/ß` -> `ae/oe/ue/ss`). Searching `"cafe"` matches `"Café"`, `"espana"` matches `"España"`, and `"muenchen"` matches `"München"`.
+2. **Final Devoicing (Word-Final Consonants):** Normalizes voiced consonants at the end of a token (`b$/d$/g$` -> `p/t/k`, plus `v$` -> `f` in German) in supported locales. For example, in Turkish `"Murad"` (or `"Murad'ın"` after suffix stripping) matches `"murat"` and `"Kitab"` matches `"kitap"`; in German `"Hund"` matches `"hunt"` and `"Tag"` matches `"tak"`; in Spanish `"ciudad"` matches `"ciudat"`. Word-initial or medial consonants are left intact (e.g. `"Dağcı"` remains `"dagci"`).
+3. **Language-Specific Case Folding:** Correctly handles challenging locale boundaries, such as Turkish dotless/dotted `ı/I` and `i/İ`, and German `ß` -> `SS`, preventing standard ASCII lowercase corruption.
+4. **Apostrophe Suffix Splitting:** Automatically separates trailing suffixes after an apostrophe when the stem is 2+ characters (e.g. `"John's"` -> `"john"`, `"Müller's"` -> `"mueller"`, `"İstanbul'da"` -> `"istanbul"`).
+5. **Prefix Wildcard Matching:** Supports wildcard searches (e.g. `"comput*"` matching `"computer"`, `"computing"`).
 
 ---
 
 ## 3. Practical Code Example
 
 ```perl
-# Configure locale language to Turkish
-my $adb = AmberDB->new(
+# Example 1: German locale with umlaut & eszett normalization
+my $adb_de = AmberDB->new(
+    cfg  => { language => "de" },
+    path => { dbase_dir => "./dbstore" }
+);
+
+$adb_de->insert_id("shops", 0, "Café Müller & Bücher", "Große Straße, München");
+my @de_hits = $adb_de->search_table("shops", "mueller buecher muenchen");
+# Matches successfully!
+
+# Example 2: Turkish locale with apostrophe stripping, accent unfolding & final devoicing
+my $adb_tr = AmberDB->new(
     cfg  => { language => "tr" },
     path => { dbase_dir => "./dbstore" }
 );
 
-# Record inserted with accented and declined words:
-# "İstanbul'daki Âlâ Kitap Kafe"
-$adb->insert_id("shops", 0, "İstanbul'daki Âlâ Kitap Kafe", "Kadıköy");
-
-# 1. Search with plain ASCII and unaccented query:
-my ($count1, @res1) = $adb->search_table("shops", "istanbul ala");
-# Matches successfully!
-
-# 2. Search with devoiced/inflected form:
-my ($count2, @res2) = $adb->search_table("shops", "kitabı");
+$adb_tr->insert_id("shops", 0, "Murad'ın Âlâ Kitap Kafe", "İstanbul");
+my @tr_hits = $adb_tr->search_table("shops", "murat ala istanbul");
 # Matches successfully!
 ```
 
----
 
 ## 4. See Also
 

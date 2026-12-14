@@ -10,7 +10,7 @@
 
 ## 1. Tanim ve Genel Bakis
 
-`search_table()`, tam metin ters arama indekslerini (`.src`) kullanarak kelime bazli arama yapar. `AmberDB::Locale` modulu ile entegre calisarak dil kurallarina uygun harf kucultme, fonetik yumusama (`b/d/g` -> `p/t/k`), sapka ve aksan acma (`â/î/û` -> `a/i/u`), kesme isareti temizleme, joker karakter (`*`) aramalari, siralama, sayfalama ve `keys_only` ozelliklerini sunar.
+`search_table()`, tam metin ters arama indekslerini (`.src`) kullanarak kelime bazli arama yapar. `AmberDB::Locale` modulu ile entegre calisarak dil kurallarina uygun harf kucultme, kelime sonu fonetik sertlesme (`b$/d$/g$` -> `p/t/k`), sapka ve aksan acma (`â/î/û` -> `a/i/u`), kesme isareti ayirma, joker karakter (`*`) aramalari, siralama, sayfalama ve `keys_only` ozelliklerini sunar.
 
 ---
 

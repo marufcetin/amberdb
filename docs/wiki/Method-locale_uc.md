@@ -27,8 +27,19 @@ my $upper = $locale->uc($text);
 ## 3. Practical Code Example
 
 ```perl
-my $adb = AmberDB->new(cfg => { language => "tr" });
-my $result = $adb->uc("istanbul ve ığdır");
+# German (ß -> SS)
+my $adb_de = AmberDB->new(cfg => { language => "de" });
+my $res_de = $adb_de->uc("straße münchen");
+# Returns: "STRASSE MÜNCHEN"
+
+# Spanish
+my $adb_es = AmberDB->new(cfg => { language => "es" });
+my $res_es = $adb_es->uc("españa año niño");
+# Returns: "ESPAÑA AÑO NIÑO"
+
+# Turkish (special dotted/dotless I handling)
+my $adb_tr = AmberDB->new(cfg => { language => "tr" });
+my $res_tr = $adb_tr->uc("istanbul ve ığdır");
 # Returns: "İSTANBUL VE IĞDIR"
 ```
 

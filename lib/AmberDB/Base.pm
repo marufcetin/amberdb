@@ -6,6 +6,7 @@ use Encode qw(is_utf8 encode decode);
 use Carp qw(croak cluck);
 use File::Spec;
 use Fcntl qw(:DEFAULT :flock);
+use AmberDB::Base::OS;
 use parent qw(AmberDB::Locale AmberDB::Array);
 
 our $VERSION = '5.26.7';
@@ -83,86 +84,117 @@ sub get_words {
     }
 
     my $is_write = ( $action && ( $action eq "write" || $action eq "1" ) ) ? 1 : 0;
+    my $tbl_key  = defined $table ? "$table" : '';
+    my $cache    = ( $self->{_cache} ||= {} );
 
-    # 1. En basta kelimeleri split et
+    # 1. Tam ifade (string) bazinda cache kontrolu (orn: "George Orwell", "2015")
+    my $gws_bucket = ( $cache->{gws}{"$is_write:$tbl_key"} ||= {} );
+    if ( my $cached_words = $gws_bucket->{$string} ) {
+        return wantarray ? %$cached_words : $cached_words;
+    }
+
+    # 2. Kelimeleri split et
     my @tokens = split /\s+/, $string;
     return () unless @tokens;
 
-    my %words;
-    my ( $minchar, %jump, $has_meta );
+    # Tablo bazli min_char ve stop_word meta bilgisini 1 kez hazirla/cachele
+    my $meta;
+    if ( $tbl_key ne '' ) {
+        $meta = $cache->{gw_meta}{$tbl_key};
+        if ( !$meta ) {
+            my $table_info = $self->table_info($table);
+            my %jump;
+            if ( $table_info && $table_info->{stop_word} ) {
+                my $stop_word = lc( $self->trim_space( $self->to_ascii( $table_info->{stop_word} ) ) );
+                %jump = map { $_ => 1 } split /\s+/, $stop_word;
+            }
+            my $minchar = ( $table_info && $table_info->{min_char} ) ? $table_info->{min_char} : 2;
+            $meta = $cache->{gw_meta}{$tbl_key} = { minchar => $minchar, jump => \%jump, has_jump => scalar(keys %jump) ? 1 : 0 };
+        }
+    }
+    else {
+        $meta = { minchar => 2, jump => {}, has_jump => 0 };
+    }
 
+    my $minchar  = $meta->{minchar};
+    my $jump     = $meta->{jump};
+    my $has_jump = $meta->{has_jump};
+    my $gw_cache = ( $cache->{gw} ||= {} );
+    my $prules   = $self->{_phonetic_rules};
+
+    my %words;
     foreach my $str (@tokens) {
         next unless length $str;
 
-        # 2. Kelime bazinda cache kontrolu: $self->get_cache('gw', $rawword) => islenmis
-        my $str_val = $self->get_cache( 'gw', $str );
+        # 3. Kelime bazinda cache kontrolu
+        my $str_val = $gw_cache->{$str};
 
         if ( !defined $str_val ) {
-            # Cache'in altina alinan minchar ve stop_word ayarlari
-            if ( !$has_meta ) {
-                if ($table) {
-                    my $table_info = $self->table_info($table);
-                    if ( $table_info && $table_info->{stop_word} ) {
-                        my $stop_word = $self->to_ascii( $table_info->{stop_word} );
-                        $stop_word = $self->trim_space($stop_word);
-                        $stop_word = lc($stop_word);
-                        %jump      = map { $_ => 1 } split /\s+/, $stop_word;
-                    }
-                    $minchar = ( $table_info && $table_info->{min_char} ) ? $table_info->{min_char} : 2;
-                }
-                else {
-                    $minchar = 2;
-                }
-                $has_meta = 1;
-            }
-
-            # Eger kelime minchar'dan kisa ise bosluk olarak cachele
             if ( $minchar && length($str) < $minchar ) {
-                $self->set_cache( 'gw', $str, '' );
+                $gw_cache->{$str} = '';
                 next;
             }
 
-            $str_val = $self->normalize_word( $str, $is_write );
-
-            # mincharlari islerken onlari da bosluk olarak cachele
-            my @sub;
-            foreach my $w ( split /\s+/, $str_val ) {
-                next unless length $w;
-                if ( $minchar && length($w) < $minchar ) {
-                    $self->set_cache( 'gw', $w, '' );
+            if ( $str =~ /\A[a-zA-Z0-9]+\z/ ) {
+                $str_val = CORE::lc($str);
+                if ($prules) {
+                    foreach my $rule (@$prules) {
+                        my ( $re, $sub ) = @$rule;
+                        $str_val =~ s/$re/$sub/g;
+                    }
+                }
+                if ( $minchar && length($str_val) < $minchar ) {
+                    $gw_cache->{$str} = '';
                     next;
                 }
-                push @sub, $w;
+                $gw_cache->{$str} = $str_val;
             }
-            $str_val = join( " ", @sub );
-            $self->set_cache( 'gw', $str, $str_val );
+            else {
+                $str_val = $self->normalize_word( $str, $is_write );
+
+                my @sub;
+                foreach my $w ( split /\s+/, $str_val ) {
+                    next unless length $w;
+                    if ( $minchar && length($w) < $minchar ) {
+                        $gw_cache->{$w} = '';
+                        next;
+                    }
+                    push @sub, $w;
+                }
+                $str_val = join( " ", @sub );
+                $gw_cache->{$str} = $str_val;
+            }
         }
 
         next unless length $str_val;
 
-        if ( $table && !$has_meta ) {
-            my $table_info = $self->table_info($table);
-            if ( $table_info && $table_info->{stop_word} ) {
-                my $stop_word = $self->to_ascii( $table_info->{stop_word} );
-                $stop_word = $self->trim_space($stop_word);
-                $stop_word = lc($stop_word);
-                %jump      = map { $_ => 1 } split /\s+/, $stop_word;
+        if ( index($str_val, ' ') >= 0 ) {
+            foreach my $w ( split /\s+/, $str_val ) {
+                next unless length $w;
+                if ( $has_jump && $jump->{$w} ) {
+                    $gw_cache->{$w} = '';
+                    $gw_cache->{$str} = '' if $str eq $w;
+                    next;
+                }
+                $words{$w} = $w;
             }
-            $has_meta = 1;
         }
-
-        foreach my $w ( split /\s+/, $str_val ) {
-            next unless length $w;
-            if ( $jump{$w} ) {
-                $self->set_cache( 'gw', $w, '' );
-                $self->set_cache( 'gw', $str, '' ) if $str eq $w;
+        else {
+            if ( $has_jump && $jump->{$str_val} ) {
+                $gw_cache->{$str_val} = '';
+                $gw_cache->{$str} = '' if $str eq $str_val;
                 next;
             }
-            $words{$w} = $w;
+            $words{$str_val} = $str_val;
         }
     }
 
-    return %words;
+    # Tam ifadeyi sinirli (<= 50K kayit, <= 256 byte) olarak cachele
+    if ( length($string) <= 256 && scalar(keys %$gws_bucket) < 50_000 ) {
+        $gws_bucket->{$string} = \%words;
+    }
+
+    return wantarray ? %words : \%words;
 }
 
 # ============================================================================
@@ -253,10 +285,51 @@ sub db_sortid {
 
 # $self->set_datadir("/path/to/dbase")
 # ------------------------------------------------
+sub _resolve_full_path {
+    my ( $self, $path ) = @_;
+
+    return '.' if !defined $path || $path eq '' || $path eq '.';
+
+    $path =~ s{(?<=[^:/\\])[/\\]+$}{};
+    return '.' if $path eq '.';
+
+    if ( File::Spec->file_name_is_absolute($path) && $path !~ m{(?:^|[/\\])\.\.?(?:[/\\]|$)} ) {
+        return $path;
+    }
+
+    my $abs    = File::Spec->file_name_is_absolute($path) ? $path : File::Spec->rel2abs($path);
+    my $sep    = ( AmberDB::Base::OS::os_is_win32() && $abs =~ m{\\} && $abs !~ m{/} ) ? '\\' : '/';
+    my $prefix = '';
+    if ( $abs =~ s{^([A-Za-z]:[/\\]?)}{} ) {
+        $prefix = $1;
+        $prefix .= $sep unless $prefix =~ m{[/\\]$};
+    }
+    elsif ( $abs =~ s{^(//[^/]+/[^/]+/?)}{} ) {
+        $prefix = $1;
+        $prefix .= '/' unless $prefix =~ m{/$};
+    }
+    elsif ( $abs =~ s{^[/\\]+}{} ) {
+        $prefix = $sep;
+    }
+
+    my @parts;
+    for my $seg ( split m{[/\\]+}, $abs ) {
+        next if $seg eq '' || $seg eq '.';
+        if ( $seg eq '..' ) {
+            pop @parts if @parts;
+        }
+        else {
+            push @parts, $seg;
+        }
+    }
+    return $prefix . join( $sep, @parts );
+}
+
 sub set_datadir {
     my ( $self, $dbase_dir ) = @_;
 
     $dbase_dir or return;
+    $dbase_dir = $self->_resolve_full_path($dbase_dir);
 
     # declarations (persistent storage only; ramdisk directories are dynamically provisioned on mount)
     my @dirs = qw(
@@ -444,6 +517,94 @@ sub path {
     return $self;
 }
 
+# my $path = $adb->get_path($sub, \%opts);
+# my $path = AmberDB->get_path($sub, { type => 'disk'|'ram', dbase_dir => ... });
+# Authoritative path resolver for persistent storage ('disk') or RAM-disk ('ram',
+# with automatic fallback to 'disk' when RAM-disk is unmounted). Safe as both
+# an instance method and a side-effect-free pre-new() class method.
+# ------------------------------------------------
+sub get_path {
+    my ( $self, @args ) = @_;
+
+    my ( $sub, $opts );
+    if ( @args == 1 && ref( $args[0] ) eq 'HASH' ) {
+        $sub  = '';
+        $opts = $args[0];
+    }
+    else {
+        $sub  = shift @args // '';
+        $opts = ( @args && ref( $args[0] ) eq 'HASH' ) ? $args[0] : ( @args ? {@args} : {} );
+    }
+
+    my $type = lc( $opts->{type} // 'disk' );
+    if ( $type ne 'disk' && $type ne 'ram' ) {
+        croak "[AMBERDB_PATH_ERROR] Invalid get_path type '$type' (expected 'disk' or 'ram')";
+    }
+
+    if ( defined $sub && length $sub ) {
+        if ( $sub !~ /\A[A-Za-z0-9_-]+\z/ ) {
+            croak "[AMBERDB_PATH_ERROR] Invalid directory name '$sub' in get_path (single ASCII [A-Za-z0-9_-] name required)";
+        }
+    }
+    else {
+        $sub = '';
+    }
+
+    my $db = $opts->{database}
+      // ( ref( $opts->{connect} ) eq 'HASH' ? $opts->{connect}{database} : undef );
+    if ( defined $db && length $db ) {
+        if ( $db !~ /\A[A-Za-z0-9_]+\z/ ) {
+            croak "[AMBERDB_PATH_ERROR] Invalid database id '$db' (only ASCII [A-Za-z0-9_] allowed)";
+        }
+    }
+
+    my $explicit_dir = $opts->{dbase_dir}
+      // ( ref( $opts->{path} ) eq 'HASH' ? $opts->{path}{dbase_dir} : undef );
+    my $has_explicit = defined $explicit_dir && length $explicit_dir;
+
+    my $dbase_dir;
+    if ($has_explicit) {
+        $dbase_dir = AmberDB::Base->_resolve_full_path($explicit_dir);
+    }
+    elsif ( ref($self) ) {
+        $dbase_dir = $self->path('dbase_dir');
+        $dbase_dir = AmberDB::Base->_resolve_full_path('.')
+          unless defined $dbase_dir && length $dbase_dir;
+    }
+    else {
+        $dbase_dir = ( defined $db && length $db )
+          ? AmberDB::Base->_resolve_full_path("./.amberdb_$db")
+          : AmberDB::Base->_resolve_full_path('.');
+    }
+
+    my $base;
+    if ( $type eq 'disk' ) {
+        $base = $dbase_dir;
+    }
+    else {
+        my $has_ram_override = ( defined $opts->{ramdisk_base} && length $opts->{ramdisk_base} )
+          || ( defined $opts->{ramdisk_dir} && length $opts->{ramdisk_dir} );
+        if ( ref($self) && !$has_explicit && !$has_ram_override ) {
+            $base = $self->path('ramdisk_dir') if $self->ramdisk_is_mounted();
+        }
+        else {
+            require AmberDB::Base::Ramdisk;
+            $base = AmberDB::Base::Ramdisk->_ramdisk_dir_readonly( $dbase_dir, $opts );
+        }
+        $base = $dbase_dir unless defined $base && length $base;
+    }
+
+    $base =~ s{(?<=[^:/])[/\\]+$}{} unless $base eq '.';
+    my $result = length($sub) ? "$base/$sub" : $base;
+
+    if ( $opts->{make} && !$^C && !-d $result ) {
+        require File::Path;
+        File::Path::make_path($result);
+    }
+
+    return $result;
+}
+
 # Invalidate cached table paths if global path-affecting configurations change
 # ------------------------------------------------
 sub _invalidate_table_paths {
@@ -455,16 +616,6 @@ sub _invalidate_table_paths {
               if ref( $self->{_table}->{$tbl} ) eq 'HASH';
         }
     }
-}
-
-sub _resolve_journal_path {
-    my ( $self, $target ) = @_;
-    return unless defined $target && length $target;
-
-    if ( $target =~ m{[/\\]} ) {
-        return $target;
-    }
-    return $self->journal_slot($target);
 }
 
 # ============================================================================
@@ -516,194 +667,6 @@ sub init_date {
     }
 
     return $self->{date};
-}
-
-# ============================================================================
-# JOURNAL FILE OPERATIONS (Streaming Append, Safe Read, Atomic Rotate)
-# Default Directory: $dbase_dir/journal/
-# File Naming:
-#   Active Queue:  dbstore/journal/sync_ramdisk
-#   Rotated Queue: dbstore/journal/sync_ramdisk_1741512300
-#   Transaction:   dbstore/journal/txn_1741512300_1_4820
-# ============================================================================
-
-sub journal_dir {
-    my ($self) = @_;
-    my $dir = $self->path('journal_dir')
-           || ( ( $self->path('dbase_dir') || "." ) . "/journal" );
-    $dir =~ s{[\\/]+$}{};
-    unless ( -d $dir ) {
-        $self->make_path($dir);
-    }
-    return $dir;
-}
-
-sub journal_slot {
-    my ( $self, $name ) = @_;
-    $name //= 'journal';
-
-    my $jdir = $self->journal_dir();
-
-    my $prefix = '';
-    if ( $self->config('use_section') ) {
-        $prefix = ( $self->config('section') // "center" ) . "-";
-    }
-
-    my $file_name = "${prefix}${name}";
-    return wantarray ? ( $jdir, $file_name ) : "$jdir/$file_name";
-}
-
-sub journal_append {
-    my ( $self, $slot_or_path, @entries ) = @_;
-
-    my $target_path = $self->_resolve_journal_path($slot_or_path);
-    return unless defined $target_path && length $target_path;
-    return unless @entries;
-
-    my $lock_file = "${target_path}.lock";
-    open my $lfh, '>>', $lock_file or do {
-        cluck "[DB_JOURNAL] Cannot open lock file $lock_file: $!\n";
-        return;
-    };
-    flock( $lfh, LOCK_EX );
-
-    open my $fh, '>>', $target_path or do {
-        flock( $lfh, LOCK_UN );
-        close $lfh;
-        cluck "[DB_JOURNAL] Cannot open $target_path for append: $!\n";
-        return;
-    };
-
-    foreach my $item (@entries) {
-        my $line;
-        if ( ref($item) eq 'ARRAY' ) {
-            $line = $self->journal_encode( @$item );
-        }
-        else {
-            $line = "$item";
-        }
-        chomp $line;
-        print $fh "$line\n";
-    }
-
-    $fh->flush;
-    close $fh;
-
-    flock( $lfh, LOCK_UN );
-    close $lfh;
-
-    return 1;
-}
-
-sub journal_read {
-    my ( $self, $slot_or_path ) = @_;
-
-    my $target_path = $self->_resolve_journal_path($slot_or_path);
-    return () unless defined $target_path && -e $target_path;
-
-    my $lock_file = "${target_path}.lock";
-    my $lfh;
-    if ( -e $lock_file ) {
-        open $lfh, '<', $lock_file;
-        flock( $lfh, LOCK_SH ) if $lfh;
-    }
-
-    open my $fh, '<', $target_path or do {
-        if ($lfh) { flock( $lfh, LOCK_UN ); close $lfh; }
-        cluck "[DB_JOURNAL] Cannot open $target_path for read: $!\n";
-        return ();
-    };
-
-    my @lines = <$fh>;
-    close $fh;
-
-    if ($lfh) {
-        flock( $lfh, LOCK_UN );
-        close $lfh;
-    }
-
-    my @records;
-    for my $line (@lines) {
-        my $rec = $self->journal_decode($line);
-        push @records, $rec if $rec;
-    }
-
-    return @records;
-}
-
-sub journal_rotate {
-    my ( $self, $slot_or_path, $epoch ) = @_;
-
-    my $target_path = $self->_resolve_journal_path($slot_or_path);
-    return unless defined $target_path && -e $target_path && -s $target_path;
-
-    my $lock_file = "${target_path}.lock";
-    open my $lfh, '>>', $lock_file or return;
-    flock( $lfh, LOCK_EX );
-
-    unless ( -e $target_path && -s $target_path ) {
-        flock( $lfh, LOCK_UN );
-        close $lfh;
-        return;
-    }
-
-    $epoch //= time();
-    my $base_rotated = "${target_path}_${epoch}";
-    my $rotated_path = $base_rotated;
-    my $counter = 1;
-    while ( -e $rotated_path ) {
-        $rotated_path = "${base_rotated}_${counter}";
-        $counter++;
-    }
-
-    my $ok = rename( $target_path, $rotated_path );
-
-    flock( $lfh, LOCK_UN );
-    close $lfh;
-
-    return $ok ? $rotated_path : undef;
-}
-
-sub journal_delete {
-    my ( $self, $slot_or_path ) = @_;
-
-    my $target_path = $self->_resolve_journal_path($slot_or_path);
-    return unless defined $target_path;
-
-    if ( -e $target_path ) {
-        unlink $target_path;
-    }
-    my $lock_file = "${target_path}.lock";
-    if ( -e $lock_file ) {
-        unlink $lock_file;
-    }
-    return 1;
-}
-
-sub journal_scan {
-    my ( $self, $prefix ) = @_;
-    $prefix //= 'sync_ramdisk_';
-
-    my $jdir = $self->journal_dir();
-    return () unless -d $jdir;
-
-    my $sec_prefix = '';
-    if ( $self->config('use_section') ) {
-        $sec_prefix = ( $self->config('section') // "center" ) . "-";
-    }
-    my $full_prefix = "${sec_prefix}${prefix}";
-
-    opendir my $dh, $jdir or return ();
-    my @found;
-    while ( my $f = readdir($dh) ) {
-        next if $f eq '.' || $f eq '..' || $f =~ /\.lock$/;
-        if ( index($f, $full_prefix) == 0 && $f =~ /_\d+(?:_\d+)?$/ ) {
-            push @found, "$jdir/$f";
-        }
-    }
-    closedir $dh;
-
-    return sort @found;
 }
 
 1;
