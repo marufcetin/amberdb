@@ -320,19 +320,9 @@ sub dbase_info {
     return $self->{_dbase}->{$dbase}
         if $self->{_dbase}->{$dbase} && %{ $self->{_dbase}->{$dbase} };
 
-    my $ramdisk_schema = $self->{_path}->{schema_rdir} || $self->path('schema_rdir');
-    my $target_path    = $dbase_path;
-    if ( $ramdisk_schema && -e "$ramdisk_schema/$dbase.dbase" ) {
-        $target_path = "$ramdisk_schema/$dbase.dbase";
-    }
-
-    if ( my $do_data = $self->do_schema($target_path) ) {
+    if ( my $do_data = $self->do_schema($dbase_path) ) {
         $do_data->{name} = $self->utf_decode( $do_data->{name} ) if defined $do_data->{name};
         $self->{_dbase}->{$dbase} = $do_data;
-        if ( $ramdisk_schema && !-e "$ramdisk_schema/$dbase.dbase" && $self->dir_exist($ramdisk_schema) ) {
-            require File::Copy;
-            eval { File::Copy::copy( $dbase_path, "$ramdisk_schema/$dbase.dbase" ) };
-        }
     }
 
     return $self->{_dbase}->{$dbase};
@@ -419,7 +409,7 @@ sub normalize_blocks {
     if ( defined $schema->{use_ramdisk} ) {
         $schema->{use_ramdisk} = $self->normalize_ramdisk_tier( $schema->{use_ramdisk} );
     }
-    elsif ( !defined $schema->{use_cache} ) {
+    else {
         my $global_ram = $self->config('use_ramdisk');
         $global_ram = $self->normalize_ramdisk_tier($global_ram);
         $global_ram = 0 if $global_ram == 3;
@@ -471,7 +461,6 @@ sub normalize_blocks {
     # ------------------------------------------------------------------------
     unless ( $self->ramdisk_is_mounted() ) {
         delete $schema->{use_ramdisk};
-        delete $schema->{use_cache};
     }
 
     # ------------------------------------------------------------------------
@@ -611,24 +600,10 @@ sub table_info {
     my ($dbase) = ( $table =~ /^([a-z0-9]+)_/i );
     $dbase //= "";
 
-    my $ramdisk_schema = $self->path('schema_rdir');
-    my $target_path    = $table_path;
-    if ( $ramdisk_schema && -e "$ramdisk_schema/$table.table" ) {
-        if ( -e $table_path && ( ( stat($table_path) )[9] > ( stat("$ramdisk_schema/$table.table") )[9] ) ) {
-            require File::Copy;
-            eval { File::Copy::copy( $table_path, "$ramdisk_schema/$table.table" ) };
-        }
-        $target_path = "$ramdisk_schema/$table.table";
-    }
-
-    if ( my $do_data = $self->do_schema($target_path) ) {
+    if ( my $do_data = $self->do_schema($table_path) ) {
         $self->normalize_blocks( $table, $do_data );
         $self->{_table}->{$table} = $do_data;
 
-        if ( $ramdisk_schema && !-e "$ramdisk_schema/$table.table" && $self->dir_exist($ramdisk_schema) ) {
-            require File::Copy;
-            eval { File::Copy::copy( $table_path, "$ramdisk_schema/$table.table" ) };
-        }
         if ( $do_data->{use_ramdisk} ) {
             $do_data->{_ramdisk_ensured} = 1;
             $self->ramdisk_ensure($table);
@@ -896,16 +871,14 @@ sub table_attr {
     if ( !@args ) {
         unless ( $self->ramdisk_is_mounted() ) {
             delete $self->{_table}->{$table}->{use_ramdisk};
-            delete $self->{_table}->{$table}->{use_cache};
         }
         return { %{ $self->{_table}->{$table} || {} } };
     }
 
     # 2. Single scalar argument: getter -> $adb->table_attr($table, 'use_simple')
     if ( @args == 1 && !ref( $args[0] ) ) {
-        if ( ( $args[0] eq 'use_ramdisk' || $args[0] eq 'use_cache' ) && !$self->ramdisk_is_mounted() ) {
+        if ( $args[0] eq 'use_ramdisk' && !$self->ramdisk_is_mounted() ) {
             delete $self->{_table}->{$table}->{use_ramdisk};
-            delete $self->{_table}->{$table}->{use_cache};
             return undef;
         }
         return $self->{_table}->{$table}->{ $args[0] };

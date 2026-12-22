@@ -46,7 +46,7 @@ Every record in a standard AmberDB table is stored as an array whose **0-based i
     auto_id      => 1,              # Enable auto-incrementing 64-bit IDs
     keep_deleted => 1,              # Archive deleted records into .del
     log_owner    => 1,              # Track user audit trail in .aut
-    use_counter  => 1,              # Enable view/hit counter (.cnt)
+    # use_counter is no longer read from schema; pass { use_counter => 1 } to read_id() instead
     use_ramdisk  => 2,              # Tier 2: Full RAM-Disk mirror (dual-write)
 
     # 1-Based Block Index Mappings (referencing positions in blocks => [...]):
@@ -85,7 +85,7 @@ Every record in a standard AmberDB table is stored as an array whose **0-based i
 | **`auto_id`** | `autoid` | Primary key column at block `0`, managed by `table_autoid` (64-bit integer; `2^63-1` on 64-bit Perl, `2^53-1` on 32-bit Perl). |
 | **`text`** | `string`, `tinytext`, `html` | UTF-8 text scalar. Undefined values normalize to `""`. |
 | **`num`** | `number`, `numeric`, `int`, `float`, `decimal` | Trims surrounding whitespace; signed integers/floats (`^[+-]?[0-9]+(?:\.[0-9]+)?$`) cast to numeric (`0 + $val`). Invalid or empty values normalize to `0`. |
-| **`ascii`** | — | Transliterates accented and Unicode text to clean 7-bit ASCII via `to_ascii()`. Empty/undef values normalize to `""`. |
+| **`ascii`** | - | Transliterates accented and Unicode text to clean 7-bit ASCII via `to_ascii()`. Empty/undef values normalize to `""`. |
 | **`date`** | `datetime`, `date_short`, `date_long` | Date or timestamp string. When `valid => "auto_date"` is set and the value is empty, defaults to today's `YYYY-MM-DD`. |
 | **`array`** | `list` | Preserves `ARRAY` refs; wraps other refs into `[$val]`; splits non-empty comma/pipe strings (`[,|]`) into an `ARRAY` ref; empty/undef becomes `[]`. |
 | **`repeat`** | `repeats`, `loop` | Repeating 1-to-N child rows starting at `repeat_start` (with optional child ID extraction via `repeat_ids`). |
@@ -111,7 +111,7 @@ Every record in a standard AmberDB table is stored as an array whose **0-based i
 | `slug_block => [...]` | `.slg` | Bidirectional URL slug mapping (`0:$rid` ↔ `1:$slug`). |
 | `suggest_block => [...]` | `.ajw` | Word-prefix autocomplete suggestions. |
 | `suggest_join => [...]` | `.ajn` | Cross-block phrase transition autocomplete. |
-| `stop_word => "..."` | — | Space/comma-separated words excluded from `search_block` tokenization. |
+| `stop_word => "..."` | - | Space/comma-separated words excluded from `search_block` tokenization. |
 
 ### 4.2 Relational Foreign Keys (`rdbm`)
 
@@ -131,7 +131,7 @@ When `search_block`, `slug_block`, `junk_rules`, or `_resolve_field_value` resol
 | :--- | :--- |
 | `keep_deleted => 1` | Copies deleted records into `.del` recycle archive on `delete_id` / `delete_list`. |
 | `log_owner => 1` | Logs write/modify/delete actor audit entries into `.aut`. |
-| `use_counter => 1` | Enables `.cnt` atomic counter file (`counter_up`, `counter_get`). |
+| `use_counter` *(deprecated in schema)* | No longer read from schema. Pass `{ use_counter => 1 }` explicitly to `read_id()` to increment `.cnt` and cache the latest value (`read_count()` reads/populates the same cache). |
 | `use_junk => 1` | Splits records into active (`A:` / `.db`) and cold/archived (`B:` / `.jnk`) tiers using `junk_rules`. |
 | `use_ramdisk => 0..4` | Assigns RAM-disk acceleration tier (`none`, `index`, `dual`, `temp`, `async`), with `ramdisk_ttl` for Tier 3. |
 | `parent_table => $name` | Marks a Tier 3 (`use_ramdisk => 3`) volatile table as derived from `$name`; writes/deletes on `$name` auto-truncate the child table. |

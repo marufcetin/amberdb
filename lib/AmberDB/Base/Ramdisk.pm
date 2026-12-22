@@ -89,12 +89,6 @@ sub ramdisk_lock_dir {
     return $self->{_path}->{lock_dir} || $self->path('lock_dir') || "";
 }
 
-sub ramdisk_schema_dir {
-    my ($self) = @_;
-    return "" unless $self->ramdisk_is_mounted();
-    return $self->{_path}->{schema_rdir} // $self->path('schema_rdir') // "";
-}
-
 sub ramdisk_session_dir {
     my ($self) = @_;
     return "" unless $self->ramdisk_is_mounted();
@@ -448,16 +442,14 @@ sub ramdisk_setup {
     }
 
     # Populate paths and subdirectories
-    my ( $tbl_dir, $schema_dir, $config_dir, $lock_dir, $session_dir, $tbl_rdir, $schema_rdir, $config_rdir, $shmem_dir );
+    my ( $tbl_dir, $schema_dir, $config_dir, $lock_dir, $session_dir, $tbl_rdir, $shmem_dir );
 
     if ($is_mounted) {
         $tbl_dir    = $self->path('table_dir')  || "$dbase_dir/table";
         $schema_dir = $self->path('schema_dir') || "$dbase_dir/schema";
         $config_dir = $self->path('config_dir') || "$dbase_dir/config";
 
-        $tbl_rdir    = $opts{table_rdir}  || "$ramdisk_dir/table";
-        $schema_rdir = $opts{schema_rdir} || "$ramdisk_dir/schema";
-        $config_rdir = $opts{config_rdir} || "$ramdisk_dir/config";
+        $tbl_rdir    = $opts{table_rdir} || "$ramdisk_dir/table";
         $lock_dir    = "$ramdisk_dir/lock";
         $session_dir = "$ramdisk_dir/session";
         $shmem_dir   = "$ramdisk_dir/shmem";
@@ -465,8 +457,6 @@ sub ramdisk_setup {
         $self->path(
             ramdisk_dir => $ramdisk_dir,
             table_rdir  => $tbl_rdir,
-            schema_rdir => $schema_rdir,
-            config_rdir => $config_rdir,
             lock_dir    => $lock_dir,
             session_dir => $session_dir,
             shmem_dir   => $shmem_dir,
@@ -474,7 +464,7 @@ sub ramdisk_setup {
 
         my $old_umask = umask(0000);
         my $make_ok = eval {
-            for my $dir ( $ramdisk_dir, $tbl_rdir, $schema_rdir, $config_rdir, $lock_dir, $session_dir, $shmem_dir, "$ramdisk_dir/journal" ) {
+            for my $dir ( $ramdisk_dir, $tbl_rdir, $lock_dir, $session_dir, $shmem_dir, "$ramdisk_dir/journal" ) {
                 $self->make_path($dir);
                 chmod 0777, $dir if -d $dir;
             }
@@ -496,24 +486,18 @@ sub ramdisk_setup {
         $lock_dir    = $self->path('lock_dir')    || "$dbase_dir/lock";
         $session_dir = $self->path('session_dir') || "$dbase_dir/session";
 
-        $tbl_rdir    = '';
-        $schema_rdir = '';
-        $config_rdir = '';
-        $shmem_dir   = '';
+        $tbl_rdir  = '';
+        $shmem_dir = '';
 
         $self->path(
             ramdisk_dir => '',
             table_rdir  => '',
-            schema_rdir => '',
-            config_rdir => '',
             lock_dir    => $lock_dir,
             session_dir => $session_dir,
         );
         delete $self->{_path}->{shmem_dir};
         delete $self->{_path}->{ramdisk_dir};
         delete $self->{_path}->{table_rdir};
-        delete $self->{_path}->{schema_rdir};
-        delete $self->{_path}->{config_rdir};
     }
 
     # Record mount status in cache and config
@@ -530,8 +514,6 @@ sub ramdisk_setup {
         $self->config(
             ramdisk_dir     => $ramdisk_dir,
             table_rdir      => $tbl_rdir,
-            schema_rdir     => $schema_rdir,
-            config_rdir     => $config_rdir,
             ramdisk_mounted => 1,
         );
     }
@@ -539,8 +521,6 @@ sub ramdisk_setup {
         $self->config(
             ramdisk_dir     => '',
             table_rdir      => '',
-            schema_rdir     => '',
-            config_rdir     => '',
             ramdisk_mounted => 0,
         );
     }
@@ -564,8 +544,6 @@ sub ramdisk_setup {
         schema_dir   => $schema_dir,
         config_dir   => $config_dir,
         table_rdir   => $tbl_rdir,
-        schema_rdir  => $schema_rdir,
-        config_rdir  => $config_rdir,
         shmem_dir    => $is_mounted ? ( $self->path('shmem_dir') // '' ) : '',
         ramdisk_size => $disk_size,
         is_mounted   => $is_mounted,
@@ -743,7 +721,7 @@ sub ramdisk_read {
     defined $key && $key ne '' or return;
 
     my $table_info = $self->table_info($tableid);
-    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
+    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // 0 ) : 0;
     return unless $use_ramdisk;
 
     $self->ramdisk_ensure($tableid);
@@ -776,7 +754,7 @@ sub ramdisk_write {
     return unless @records;
 
     my $table_info = $self->table_info($tableid);
-    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
+    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // 0 ) : 0;
     return unless $use_ramdisk;
 
     my $ramdisk_file = $self->ramdisk_file_for( $tableid, $key ) or return;
@@ -796,7 +774,7 @@ sub ramdisk_delete {
     return unless $self->ramdisk_is_mounted();
 
     my $table_info = $self->table_info($tableid);
-    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
+    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // 0 ) : 0;
     return unless $use_ramdisk;
 
     if ( defined $key && $key ne '' ) {
@@ -834,7 +812,7 @@ sub ramdisk_preload {
     return unless $self->ramdisk_is_mounted();
 
     my $table_info  = $self->table_info($tableid);
-    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
+    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // 0 ) : 0;
     return unless $use_ramdisk;
     return if $use_ramdisk == 3;
 
@@ -1358,6 +1336,8 @@ sub invalidate_child_ramdisk_tables {
 1;
 
 __END__
+
+=encoding utf-8
 
 =head1 NAME
 

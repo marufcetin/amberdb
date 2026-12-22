@@ -193,6 +193,8 @@ sub buffer_delete {
 
 __END__
 
+=encoding utf-8
+
 =head1 NAME
 
 AmberDB::Base::Cache - In-memory (L1 process) object cache and persistent staging buffer engine

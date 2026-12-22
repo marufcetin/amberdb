@@ -244,6 +244,8 @@ sub junk_transition {
     return 1;
 }
 
+=encoding utf-8
+
 =head1 NAME
 
 AmberDB::Index::Junk - Schema-driven Tiered (Hot/Cold) Indexing and Lifecycle Management for AmberDB
@@ -406,11 +408,11 @@ Calculates state changes between Active and Junk tiers during update operations,
 
 =head1 AUTHOR
 
-Maruf Cetin <marufcetin@gmail.com>
+Maruf Çetin <marufcetin@gmail.com>
 
 =head1 LICENSE AND COPYRIGHT
 
-Copyright (C) 2012-2026 Maruf Cetin.
+Copyright (C) 2012-2026 Maruf Çetin.
 
 This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
 

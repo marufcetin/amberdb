@@ -1298,7 +1298,8 @@ sub set_slug {
             if ( $self->table_read($slg_path) ) {
                 my $val = $self->recs_get( $slg_path, "0:$rid" )->{"0:$rid"};
                 $rw_link = $val if defined $val;
-                $self->table_close($slg_path);
+                # Keep read handle open for the request lifecycle; close_all() closes at request end.
+                # $self->table_close($slg_path);
             }
         }
     }
@@ -1324,7 +1325,7 @@ sub get_slug {
     my $table_info = $self->table_info($table);
     return {} unless $table_info && $table_info->{slug_block};
 
-    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
+    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // 0 ) : 0;
     if ($use_ramdisk) {
         $self->ramdisk_ensure($table);
     }
@@ -1344,7 +1345,8 @@ sub get_slug {
         for my $rid (@rids) {
             $links->{$rid} = $vals->{"$type:$rid"};
         }
-        $self->table_close($unified_slg);
+        # Keep read handle open for the request lifecycle; close_all() closes at request end.
+        # $self->table_close($unified_slg);
     }
 
     return $links;
@@ -2323,7 +2325,7 @@ sub range_slice {
     }
     return undef unless $is_match;
 
-    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
+    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // 0 ) : 0;
     if ($use_ramdisk) {
         $self->ramdisk_ensure($tableid);
     }
@@ -2440,7 +2442,7 @@ sub filter_ids_by_range {
 
     my $table_path  = $self->table_path($tableid);
     my $table_info  = $self->table_info($tableid);
-    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
+    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // 0 ) : 0;
     if ($use_ramdisk) {
         $self->ramdisk_ensure($tableid);
     }
@@ -2585,6 +2587,8 @@ sub filter_ids_by_range {
 
 __END__
 
+=encoding utf-8
+
 =head1 NAME
 
 AmberDB::Index - Inverted search, exact field match, binary sort, and URL slug rewrite indexing engine
@@ -2681,11 +2685,11 @@ These methods are called automatically by AmberDB during CRUD operations (C<inse
 
 =head1 AUTHOR
 
-Maruf Cetin <marufcetin@gmail.com>
+Maruf Çetin <marufcetin@gmail.com>
 
 =head1 LICENSE AND COPYRIGHT
 
-Copyright (C) 2006-2026 Maruf Cetin.
+Copyright (C) 2006-2026 Maruf Çetin.
 
 This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
 

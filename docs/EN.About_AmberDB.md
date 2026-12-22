@@ -214,7 +214,7 @@ A database can be exported into a portable `.amberdb` archive containing the aut
 
 ## Epilogue
 
-AmberDB is a complete, all-in-one database platform built in Perl—delivering transactional storage, full-text search, AJAX autocomplete, faceted filtering, priority ranking, TTL sessions/caches, localization, backups, and a standalone CLI in a single embedded package with minimal footprint and cost. It requires no standalone server installation, embeds directly into your application, consumes minimal system resources, and scales cleanly from tiny workloads to multi-million-record projects.
+AmberDB is a complete, all-in-one database platform built in Perl-delivering transactional storage, full-text search, AJAX autocomplete, faceted filtering, priority ranking, TTL sessions/caches, localization, backups, and a standalone CLI in a single embedded package with minimal footprint and cost. It requires no standalone server installation, embeds directly into your application, consumes minimal system resources, and scales cleanly from tiny workloads to multi-million-record projects.
 
 AmberDB is released under the **Artistic License 2.0**. Source code, documentation, and examples are available and actively maintained on CPAN and GitHub.
 

@@ -12,7 +12,7 @@
 
 **AmberDB** is a **high-performance, complete, all-in-one database platform built in Perl**.
 
-First engineered in 2005 and modernized in 2026 for CPAN distribution, AmberDB is designed to fulfill every data-layer requirement of an application in a single embedded package—eliminating external SQL servers, separate search engines, session stores, and cache daemons.
+First engineered in 2005 and modernized in 2026 for CPAN distribution, AmberDB is designed to fulfill every data-layer requirement of an application in a single embedded package-eliminating external SQL servers, separate search engines, session stores, and cache daemons.
 
 Under the hood, AmberDB implements its own forward and reverse indexes, prefix/infix trees, sorting structures, facets, hot/cold priority streams, ACID transaction manager (Strict 2PL + undo journaling), and query engine directly in pure Perl. `DB_File` is used minimally for fast key-value reads and writes; instead of relying on B-Tree, AmberDB builds its own indexing system.
 

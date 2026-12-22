@@ -56,6 +56,8 @@ sub new {
 
 __END__
 
+=encoding utf-8
+
 =head1 NAME
 
 AmberDB::Tools - Database maintenance, CLI reindexing, migrations, and bulk conversion toolset
@@ -239,11 +241,11 @@ Options: C<check>, C<cpanm>.
 
 =head1 AUTHOR
 
-Maruf Cetin <marufcetin@gmail.com>
+Maruf Çetin <marufcetin@gmail.com>
 
 =head1 LICENSE AND COPYRIGHT
 
-Copyright (C) 2018-2026 Maruf Cetin.
+Copyright (C) 2018-2026 Maruf Çetin.
 
 This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
 

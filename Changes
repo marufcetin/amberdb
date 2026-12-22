@@ -1,5 +1,17 @@
 Revision history for AmberDB
 
+5.26.8  2026-12-21
+        - [READ_ID & POSITIONAL READS]
+          * Delegated `first`, `last`, and `rand` reads in `read_id()` to standalone `read_firstid()`, `read_lastid()`, and `read_randid()` methods.
+          * `read_firstid()`, `read_lastid()`, and `read_randid()` now run independently using `table_readid()` instead of calling back into `read_id()`, preserving `sort`, `range`, `dec_validate`, and `inflate` support (`use_counter` stays on `read_id()`).
+          * Fixed `sort desc` ordering in `read_firstid()`.
+          * `use_counter` is no longer read from table/database schema; read counters are only incremented when explicitly passed to `read_id()` (e.g. `{ use_counter => 1 }`), and the latest count is cached via `set_cache("counter", "${tableid}-${rid}", $count)`.
+          * `read_count()` now checks the `counter` memory cache first and populates it on misses (both singular and arrayref calls).
+
+        - [REQUEST-SCOPED READ HANDLE REUSE]
+          * Kept read-only `DB_File` handles open in `$self->{_db}` for the request lifecycle instead of closing them after each read; handles are closed together by `close_all()` at request end (`table_write()` still reopens read-only handles in read/write mode with locking).
+          * Applied across read-only paths in `AmberDB` and `AmberDB::Base::Index` (including `read_list`, `read_links`, `table_readid`, `exist_id`, `auth_read`, `read_all`, `field_*`, `search_table`, `table_count`, `table_lastid`, `table_keys`, and `get_slug`), significantly reducing repeated file opens on read-heavy pages.
+
 5.26.7  2026-12-14
         - [UNIFIED SUGGEST INDEX (.ajx) & INDEXING OPTIMIZATIONS]
           * Consolidated dual autocomplete index files (`.ajw` word prefixes and `.ajn` next-word transitions) into a single unified `.ajx` index using `w:*` and `n:*` key prefixes across `AmberDB::suggest_table()`, `AmberDB::Base::Index::suggest_add()`, `AmberDB::Tools::Index::set_suggest()`, `set_index()`, and `AmberDB::Tools::Update::update_table()`, with automatic cleanup of legacy `.ajw`/`.ajn` files on rebuild/update.

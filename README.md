@@ -338,7 +338,7 @@ Contributions, bug reports, and pull requests are welcome! Please see [CONTRIBUT
 
 ## Author
 
-**Maruf Cetin**  
+**Maruf Çetin**  
 Email: [marufcetin@gmail.com](mailto:marufcetin@gmail.com)  
 GitHub: [@marufcetin](https://github.com/marufcetin)
 
@@ -346,6 +346,6 @@ GitHub: [@marufcetin](https://github.com/marufcetin)
 
 ## License and Copyright
 
-Copyright (C) 2005-2026 Maruf Cetin.
+Copyright (C) 2005-2026 Maruf Çetin.
 
 This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0. See [LICENSE](LICENSE) for details.

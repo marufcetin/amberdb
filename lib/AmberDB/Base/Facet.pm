@@ -32,7 +32,7 @@ sub facet_rules {
 # =====================================================================
 
 # $adb->facet_add($table_path, $table_info, \@records);
-# records = [ [$rid, @data...], ... ]  — $rid index 0'da
+# records = [ [$rid, @data...], ... ]  - $rid index 0'da
 # ------------------------------------------------
 sub facet_add {
 
@@ -267,7 +267,7 @@ sub field_fltkeys {
     my $table_info = $self->table_info($tableid);
     return unless $table_info && $table_info->{use_facet};
 
-    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
+    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // 0 ) : 0;
     if ($use_ramdisk) {
         $self->ramdisk_ensure($tableid);
     }
@@ -423,7 +423,7 @@ sub field_allfltkeys {
     my $table_info = $self->table_info($tableid);
     return {} unless $table_info && $table_info->{use_facet};
 
-    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
+    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // 0 ) : 0;
     if ($use_ramdisk) {
         $self->ramdisk_ensure($tableid);
     }
@@ -600,7 +600,7 @@ sub facet_menu {
 sub _facet_paths {
     my ( $self, $tableid, $table_info ) = @_;
 
-    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
+    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // 0 ) : 0;
     if ($use_ramdisk) {
         $self->ramdisk_ensure($tableid);
     }
@@ -1117,6 +1117,8 @@ sub _facet_build_groups {
 
 =encoding utf8
 
+=encoding utf-8
+
 =head1 NAME
 
 AmberDB::Index::Facet - Column-oriented facet indexing, disjunctive counting, and navigation menu generator
@@ -1243,11 +1245,11 @@ Evaluates whether a record qualifies for inclusion in facet index files. Automat
 
 =head1 AUTHOR
 
-Maruf Cetin <marufcetin@gmail.com>
+Maruf Çetin <marufcetin@gmail.com>
 
 =head1 LICENSE AND COPYRIGHT
 
-Copyright (C) 2020-2026 Maruf Cetin.
+Copyright (C) 2020-2026 Maruf Çetin.
 
 This library is free software; you can redistribute it and/or modify it under the terms of the Artistic License 2.0.
 

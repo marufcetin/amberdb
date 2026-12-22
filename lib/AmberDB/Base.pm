@@ -18,7 +18,7 @@ sub new {
     my %args  = ( ref $_[0] eq 'HASH' ) ? %{ $_[0] } : @_;
 
     # Initialise the Language engine with the supplied language tag.
-    # SUPER::new is AmberDB::Locale::new — it handles locale loading.
+    # SUPER::new is AmberDB::Locale::new - it handles locale loading.
     my $self = $class->SUPER::new(%args);
     return $self;
 }

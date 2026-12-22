@@ -14,13 +14,13 @@
 `dbase_dir` specifies the root storage directory for an AmberDB database instance. All database tables, schema definitions, transaction undo journals, audit logs, and local RAM-disk mount points are rooted relative to this directory.
 
 In standard mode, AmberDB organizes database files under structured subfolders beneath `dbase_dir`:
-- `tables/` — Primary data tables (`.db`) and secondary index files (`.inx`, `.src`, `.fld`, `.fac`, `.slg`, `.unq`).
-- `schema/` — Table schema definition files (`.table`).
-- `dbase/` — Database group and access control files (`.dbase`).
-- `del/` — Soft-deleted record archives (`.del`).
-- `journal/` — ACID transaction undo journals (`txn_*`).
-- `log/` — User audit logs (`.aut`) and operation logs.
-- `ramdisk/` — Default mount target for transparent physical RAM-disk storage.
+- `tables/` - Primary data tables (`.db`) and secondary index files (`.inx`, `.src`, `.fld`, `.fac`, `.slg`, `.unq`).
+- `schema/` - Table schema definition files (`.table`).
+- `dbase/` - Database group and access control files (`.dbase`).
+- `del/` - Soft-deleted record archives (`.del`).
+- `journal/` - ACID transaction undo journals (`txn_*`).
+- `log/` - User audit logs (`.aut`) and operation logs.
+- `ramdisk/` - Default mount target for transparent physical RAM-disk storage.
 
 In Simple Mode (`use_simple => 1`), all tables reside directly in `dbase_dir` without subdirectories.
 

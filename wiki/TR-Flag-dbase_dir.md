@@ -14,13 +14,13 @@
 `dbase_dir`, bir AmberDB veritabanı örneğinin kök depolama dizinini belirler. Tüm veritabanı tabloları, şema tanımları, işlem geri alma günlükleri (undo journal), denetim kayıtları ve yerel RAM-disk bağlama noktaları bu dizine göre konumlandırılır.
 
 Standart modda AmberDB, veritabanı dosyalarını `dbase_dir` altında yapılandırılmış alt klasörlerde düzenler:
-- `tables/` — Ana veri tabloları (`.db`) ve ikincil indeks dosyaları (`.inx`, `.src`, `.fld`, `.fac`, `.slg`, `.unq`).
-- `schema/` — Tablo şema tanım dosyaları (`.table`).
-- `dbase/` — Veritabanı grup ve erişim yetkilendirme dosyaları (`.dbase`).
-- `del/` — Geri dönüşüm kutusu silinmiş kayıt arşivleri (`.del`).
-- `journal/` — ACID işlem geri alma günlükleri (`txn_*`).
-- `log/` — Kullanıcı denetim kayıtları (`.aut`) ve işlem günlükleri.
-- `ramdisk/` — Şeffaf fiziksel RAM-disk depolaması için varsayılan bağlama noktası.
+- `tables/` - Ana veri tabloları (`.db`) ve ikincil indeks dosyaları (`.inx`, `.src`, `.fld`, `.fac`, `.slg`, `.unq`).
+- `schema/` - Tablo şema tanım dosyaları (`.table`).
+- `dbase/` - Veritabanı grup ve erişim yetkilendirme dosyaları (`.dbase`).
+- `del/` - Geri dönüşüm kutusu silinmiş kayıt arşivleri (`.del`).
+- `journal/` - ACID işlem geri alma günlükleri (`txn_*`).
+- `log/` - Kullanıcı denetim kayıtları (`.aut`) ve işlem günlükleri.
+- `ramdisk/` - Şeffaf fiziksel RAM-disk depolaması için varsayılan bağlama noktası.
 
 Basit Modda (`use_simple => 1`), tüm tablolar alt dizinler olmaksızın doğrudan `dbase_dir` altında saklanır.
 

@@ -76,10 +76,10 @@ flowchart TD
 
 [test.pl](file:///c:/Apache24/htdocs/my-cpan/amberdb/benchmark/test.pl) tek bir veritabanı/arama motoru (`amberdb` veya `sqlite`) üzerinde şu adımları çalıştırır:
 
-### Adım 1/5 — Veri Yükleme ve Normalizasyon
+### Adım 1/5 - Veri Yükleme ve Normalizasyon
 - [DataNormalizer.pm](file:///c:/Apache24/htdocs/my-cpan/amberdb/benchmark/lib/DataNormalizer.pm) (`normalize_file`) ilk `total` satırı okur; `director`, `actor`, `genre` ve `language` alanlarını sayısal ID'lere dönüştürür.
 
-### Adım 2/5 ve 3/5 — Şema Kurulumu ve Bulk Ingest (`action != 'read'`)
+### Adım 2/5 ve 3/5 - Şema Kurulumu ve Bulk Ingest (`action != 'read'`)
 1. **`$driver->init($total, $with_index)`**: Motorun şemasını ve `-with-index` durumuna göre indekslerini hazırlar (`SQLite.pm`: `journal_mode=WAL`, `synchronous=FULL`).
 2. **[BenchmarkMetrics.pm](file:///c:/Apache24/htdocs/my-cpan/amberdb/benchmark/lib/BenchmarkMetrics.pm)**: `start()` ile başlangıç zamanı, RAM ve CPU sayaçlarını alır.
 3. **`$driver->ingest($norm_data)`**: Toplu veriyi yazar. `SQLite.pm` commit sonrasında `PRAGMA wal_checkpoint(TRUNCATE);` işlemini ölçüm bitmeden tamamlar.
@@ -89,11 +89,11 @@ flowchart TD
 ### Okuma Oturumu Açılışı
 - **`$driver->open_for_read()`**: Diske yazılmış veriler üzerinde temiz bir okuma oturumu açar (`SQLite.pm`: `synchronous=FULL`, `cache_size=0`, `temp_store=FILE`).
 
-### Adım 4/5 — Rastgele Point Read (Nokta Okuma)
+### Adım 4/5 - Rastgele Point Read (Nokta Okuma)
 - `queries_<total>.json` içindeki `point_read_ids` listesi (en fazla 1.000 ID) sırayla `$driver->point_read($id)` ile sorgulanır.
 - Hesaplanan metrikler: `QPS`, `Avg`, `Min`, `P95`, `Max` gecikme (`us`).
 
-### Adım 5/5 — Sorgular ve Full-Text Arama (Warmup Yok)
+### Adım 5/5 - Sorgular ve Full-Text Arama (Warmup Yok)
 Ön ısıtma (warmup) yapılmadan, doğrudan `queries_<total>.json` içindeki hedeflerle şu 6 sorgu grubu çalıştırılır:
 
 | Sıra | Test | Sürücü Metodu | Açıklama |
@@ -105,7 +105,7 @@ flowchart TD
 | **E** | Multi-Word Across Blocks | `query_multiword_blocks($mw_query)` | Film adından bir kelime + yönetmen soyadı ile bloklar arası arama yapar. |
 | **F** | Omnibox Search | `fulltext_search($q)` | Ön süreçte seçilen 3 adet çok kelimeli tam metin sorgusu çalıştırır. |
 
-### Adım 6 — Audit ve JSON Çıktıları
+### Adım 6 - Audit ve JSON Çıktıları
 1. **`benchmark/results/<motor>_<total>_audit.txt`**: Her sorgu grubundan dönen ilk en fazla 20 kaydı denetim dosyasına yazar.
 2. **`benchmark/results/<motor>_<total>_<indexed|unindexed>.json`** (ve `<motor>_<total>.json`): Tüm metrikleri JSON olarak kaydeder.
 3. **`$driver->cleanup()`**: Sürücü handle'larını temizler.

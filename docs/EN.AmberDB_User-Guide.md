@@ -43,7 +43,7 @@
 
 ## 1. What is AmberDB?
 
-**AmberDB** is a **high-performance, complete, all-in-one database platform built in Perl**. Rather than wrapping an external database daemon, it provides an integrated, in-process engine that covers persistent ACID storage (Strict 2PL, undo journaling, crash recovery), optional object/hash hydration (`inflate` / `deflate`), schema-driven cross-table queries (`rdbm`), 1-to-N inline repeat blocks (`repeat_start` / `repeat_ids` eliminating separate child tables and complex SQL `JOIN`s), multilingual full-text search & AJAX autocomplete, faceted filtering, hot/cold ranking, TTL session/cache storage, backups, and a standalone CLI—without needing a separate SQL server, search engine, or cache service.
+**AmberDB** is a **high-performance, complete, all-in-one database platform built in Perl**. Rather than wrapping an external database daemon, it provides an integrated, in-process engine that covers persistent ACID storage (Strict 2PL, undo journaling, crash recovery), optional object/hash hydration (`inflate` / `deflate`), schema-driven cross-table queries (`rdbm`), 1-to-N inline repeat blocks (`repeat_start` / `repeat_ids` eliminating separate child tables and complex SQL `JOIN`s), multilingual full-text search & AJAX autocomplete, faceted filtering, hot/cold ranking, TTL session/cache storage, backups, and a standalone CLI-without needing a separate SQL server, search engine, or cache service.
 
 From a developer's perspective, a single CRUD call automatically maintains all derived pure-Perl indexes (forward/reverse indexes, prefix/infix trees, sorting buffers, facets, hot/cold tiers, and URL slugs), while `DB_File` serves strictly as a minimal persistent key-value storage layer using Berkeley DB's `$DB_HASH` access method (`put`, `get`, `del`, `sync`, `seq`, and `fd`).
 
@@ -1174,7 +1174,7 @@ The following reference table details all top-level parameters supported in `.ta
 | `keep_deleted` | `0 / 1` | `0` | `nodelete` | Preserves deleted records in `.del` soft-delete archive instead of permanent deletion. |
 | `log_owner` | `0 / 1` | `0` | `authority` | Records user modification audit trails in `.aut` files. |
 | `use_alias` | `0 / 1` | `0` | `uselnk` | Enables `.lnk` alias routing table for tables where duplicate records are deleted and merged. |
-| `use_counter` | `0 / 1` | `0` | `usecnt` | Enables automated hit/view read counters in `.cnt` files. |
+| `use_counter` | `0 / 1` | `0` | `usecnt` | *Deprecated in schema.* No longer triggered from schema config; pass `{ use_counter => 1 }` explicitly to `read_id()` to increment `.cnt` and cache the count (`read_count()` reads/populates cache). |
 | `parent_table` | `string` | `""` | - | Parent table name for vertical partitioning (child table shares the same primary ID). |
 | `force` | `0 / 1` | `0` | - | When `1`, `insert_id` overwrites existing records rather than failing (Replace mode). |
 | `min_char` | `integer` | `2` | `minchar` | Minimum word length for full-text search indexing (1, 2, or 3). |
@@ -2102,7 +2102,7 @@ AmberDB file extensions are classified into 3 operational tiers based on their a
 | `.fac` | Facet Navigation Index |  **Yes** (`set_index`) | Forward index for faceted filter navigation (`facet_block`). |
 | `.slg` | URL Slug Map |  **Yes** (`set_index`) | Bidirectional map: `_0.slg` (ID→Slug) and `_1.slg` (Slug→ID). |
 | **Runtime & Transient Files** | | | |
-| `.cnt` | View / Hit Counter | Counter state | Hit/read counter file (`use_counter`). |
+| `.cnt` | View / Hit Counter | Counter state | Hit/read counter file (updated only when `{ use_counter => 1 }` is passed to `read_id()`). |
 | `.tmp` | Disk Buffer File | Transient (Staging) | Disk staging buffer file under `dbstore/buffer/` (`buffer_write`). |
 | `.lock` | Process Mutex Lock | Transient (Mutex) | OS `flock` process synchronization lock file. |
 
