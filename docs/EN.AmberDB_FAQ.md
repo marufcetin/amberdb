@@ -90,10 +90,9 @@ AmberDB uses **Berkeley DB 1.x (libc)**, as shipped in the standard Perl distrib
 
 ### 14. Why not write a DBI driver (`DBD::AmberDB`)?
 
-- **It would erase the speed advantage:** `AmberDB`'s strength is direct `read_id` access over `DB_File` (which is why random point reads are 8-10x faster than SQLite). Adding a SQL parser, `prepare`/`execute` cycle, and DBI abstraction overhead slows down microsecond lookups.
-- **The data model does not fit flat SQL:** `AmberDB` rows are not simple SQL columns. They support array blocks, nested `repeat_blocks`, `slug_block`, facet filters, RAM-disk tiers (`R0-R4`), `keep_deleted`, and accent-aware Full-Text Search with no direct SQL equivalent.
-- **Perl already has great SQL drivers:** Developers who want SQL and `DBI` already have `DBD::SQLite`, `DBD::Pg`, and `DBD::mysql`. `AmberDB` aims to work natively with Perl arrays and hashes without SQL, not to be another SQL engine.
-- **A thin read-only bridge is possible later:** A read-only `DBD::AmberDB` could be added for reporting or external BI tools, without replacing the native Perl API.
+- **AmberDB is already Perl-native:** The purpose of DBI is to make various databases accessible within Perl. AmberDB is already integrated into your application as a Perl object.
+- **It negates the speed advantage:** The strength of AmberDB lies in its direct `read_id` access via `DB_File` (which is why it is 8–10 times faster than SQLite for random point reads). Introducing an SQL parser, a `prepare`/`execute` cycle, and a DBI abstraction layer would unnecessarily slow down microsecond-level access.
+- **May cause data loss:** AmberDB rows are not flat SQL columns; they contain native structures with no standard SQL equivalent, such as array blocks, repeat_blocks, slug_block, facet filters, RAM-disk tiers (R0-R4), keep_deleted, and accent-sensitive Full-Text Search. These cannot be converted to SQL and restored without data loss.
 
 ---
 

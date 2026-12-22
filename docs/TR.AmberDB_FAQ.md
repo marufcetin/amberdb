@@ -90,10 +90,9 @@ AmberDB, Perl standart paketi içinde yer alan **Berkeley DB 1.x (libc)** sürü
 
 ### 14. Neden AmberDB'ye bir DBI sürücüsü (`DBD::AmberDB`) yazmıyorsunuz?
 
+- **AmberDB zaten perl:** DBI'nin amacı farklı veritabanlarını Perl'de kullanılabilir hale getirmektir. AmberDB zaten bir Perl objesi olarak uygulamanıza dahil olur.
 - **Hız avantajını öldürür:** `AmberDB`'nin gücü `DB_File` üzerinden doğrudan `read_id` erişimindedir (random point read'de SQLite'tan 8-10 kat hızlı olmasının sebebi budur). Araya SQL parser, `prepare`/`execute` döngüsü ve DBI soyutlama katmanı koymak, mikrosaniyelik erişimi gereksiz yere yavaşlatır.
-- **Veri modeli SQL'e sığmıyor:** `AmberDB` satırları düz SQL sütunları değil; array blokları, tekrarlı/iç içe diziler (`repeat_blocks`), `slug_block`, facet filtreleri, RAM-disk katmanları (`R0-R4`), `keep_deleted` ve aksana duyarlı Full-Text Search gibi standart SQL'de karşılığı olmayan native özellikler içerir.
-- **Perl'de SQL zaten var:** SQL ve `DBI` isteyen geliştirici için `DBD::SQLite`, `DBD::Pg` ve `DBD::mysql` zaten mükemmel çalışır. `AmberDB`'nin amacı "bir SQL motoru daha" yazmak değil, SQL yazmadan Perl'ün kendi array/hash yapılarıyla doğrudan çalışabilmektir.
-- **İleride ince bir köprü mümkün:** Raporlama veya harici araçlar için ileride salt-okunur bir `DBD::AmberDB` yazılabilir; ancak bu, asıl değeri veren native Perl API'sinin yerini almaz.
+- **Veri kaybına neden olabilir:** AmberDB satırları düz SQL sütunları değildir; array blokları, repeat_blocks, slug_block, facet filtreleri, RAM-disk katmanları (R0-R4), keep_deleted ve aksana duyarlı Full-Text Search gibi standart SQL'de karşılığı olmayan native yapılar içerir. Bunları SQL'e çevirip kayıpsız geri almak mümkün değildir.
 
 ---
 
