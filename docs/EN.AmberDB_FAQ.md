@@ -26,7 +26,7 @@ This document covers the most common technical and architectural questions about
 
 - **Embedded in Perl:** Works directly with native Perl structures without extra wrappers, drivers, or SQL layers.
 - **Zero external service dependencies:** No separate database server, ORM, or extra CPAN dependency tree required.
-- **All-in-one features for Web, API, and CLI:** Ships with slug generation, AJAX query suggestions, facet filtering, and hot/cold tiering out of the box.
+- **Useful and feature-rich:** Ships with slug generation, AJAX query suggestions, facet filtering, and hot/cold tiering out of the box.
 - **Fast:** In 600K-record benchmarks, narrow searches completed in under 1 ms, and deep offsets such as 400K avoided classic B-tree slowdowns.
 - **Optional RAM-disk tiering:** Automatically synchronizes RAM and physical disk layers.
 - **Strong Full-Text Search:** Automatically recognizes accents and apostrophe (`'`) suffixes across languages.

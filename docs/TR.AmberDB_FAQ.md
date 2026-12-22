@@ -26,7 +26,7 @@ Bu doküman, AmberDB hakkında en sık sorulan teknik ve mimari soruları ile do
 
 - **Perl'e gömülüdür:** Ek bir sürücü, wrapper veya SQL katmanı gerektirmeden doğrudan Perl verileriyle çalışır.
 - **Sıfır harici servis bağımlılığı:** Başka bir veritabanı motoru, ORM veya ekstra CPAN modülü gerektirmez.
-- **Web, API ve CLI için "hepsi bir arada" özellikler:** Slug üretimi, AJAX otomatik tamamlama (suggestion), facet filtreleri, sıcak/soğuk katmanlama gibi özellikleri yerleşik sunar.
+- **Kullanışlı ve zengin özellikler:** Slug üretimi, AJAX otomatik tamamlama (suggestion), facet filtreleri, sıcak/soğuk katmanlama gibi özellikleri yerleşik sunar.
 - **Yüksek hız:** 600K kayıtlı testlerde dar aramalarda 1 ms'nin altında sonuç verdi; 400K gibi büyük offset değerlerinde bile B-tree sunucularının yaşadığı darboğaza girmeden hızını korudu.
 - **Opsiyonel RAM katmanı:** RAM ve fiziksel disk arasındaki senkronizasyonu otomatik yönetebilir.
 - **Güçlü Full-Text Search:** Çeşitli dillerdeki aksanları ve apostrof (`'`) eklerini otomatik tanır.
