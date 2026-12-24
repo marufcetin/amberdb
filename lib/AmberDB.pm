@@ -1816,7 +1816,7 @@ sub insert_links {
     my $table_info = $self->table_info($tableid);
     $table_info->{use_alias} or return;
 
-    # Yazma yetkisi iptal edildi.
+    # Writing permission has been revoked.
     $self->config('no_write')
       and do { cluck "[DB_TIE] No authority to write to the file.\n"; return; };
 
