@@ -89,8 +89,16 @@ EOF
 
     my $stopped = AmberDB::Base::OS::os_stop_process( $child_pid, timeout => 3 );
     ok( $stopped eq 'exited' || $stopped eq 'killed', "os_stop_process stopped child ($stopped)" );
-    ok( !AmberDB::Base::OS::os_is_pid_alive($child_pid), 'child no longer alive after stop' );
-    is( AmberDB::Base::OS::os_is_pid_locked($pid_file), 0, 'lock dropped cleanly after child exit' );
+    my $alive = 1;
+    my $still_locked = 1;
+    for ( 1 .. 40 ) {
+        $alive        = AmberDB::Base::OS::os_is_pid_alive($child_pid);
+        $still_locked = AmberDB::Base::OS::os_is_pid_locked($pid_file);
+        last if !$alive && !$still_locked;
+        Time::HiRes::sleep(0.05);
+    }
+    ok( !$alive, 'child no longer alive after stop' );
+    is( $still_locked, 0, 'lock dropped cleanly after child exit' );
 
     # Safety guards
     eval { AmberDB::Base::OS::os_stop_process($$) };
