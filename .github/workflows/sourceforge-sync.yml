@@ -33,7 +33,7 @@ jobs:
           set -euo pipefail
           if [ -z "${SF_SSH_KEY}" ]; then
             echo "ERROR: Secret SF_SSH_KEY is not configured in GitHub repository settings."
-            exit 1
+            exit 1 
           fi
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
