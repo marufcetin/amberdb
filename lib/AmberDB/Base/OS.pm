@@ -60,6 +60,10 @@ sub os_sync_handle {
     return 0 unless $fh;
     defined( $fh->flush() ) or return 0;
     my $ok = eval { IO::Handle::sync($fh) };
+    if ( !defined $ok && IS_WIN32 ) {
+        return 1 if $! == EINVAL || ( defined(&Errno::ENOTSUP) && $! == Errno::ENOTSUP() ) || $@ =~ /not implemented|unimplemented/i;
+        return 1;
+    }
     return defined($ok) ? 1 : 0;
 }
 

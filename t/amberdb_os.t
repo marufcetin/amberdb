@@ -61,8 +61,19 @@ subtest '3. PID locks, O(1) flock liveness, and spawn/stop lifecycle' => sub {
     is( AmberDB::Base::OS::os_is_pid_locked($pid_file), 0, 'os_is_pid_locked returns 0 after release' );
 
     # Cross-process flock + spawn + is_pid_alive + stop_process
-    my $holder_code = 'use lib "lib"; use AmberDB::Base::OS; my $fh = AmberDB::Base::OS::os_acquire_pid_lock($ARGV[0], "Holder"); select(undef, undef, undef, 5);';
-    my $child_pid   = AmberDB::Base::OS::os_spawn_process( [ $^X, '-e', $holder_code, $pid_file ] );
+    my $holder_pl = "$tmp/lock_holder.pl";
+    open my $hfh, '>', $holder_pl or die $!;
+    print {$hfh} <<'EOF';
+use strict;
+use warnings;
+use lib 'lib';
+use AmberDB::Base::OS;
+my $fh = AmberDB::Base::OS::os_acquire_pid_lock($ARGV[0], $ARGV[1] || 'Holder');
+select(undef, undef, undef, 5);
+EOF
+    close $hfh;
+
+    my $child_pid = AmberDB::Base::OS::os_spawn_process( [ $^X, $holder_pl, $pid_file, 'Holder' ] );
     ok( $child_pid && $child_pid > 0, "os_spawn_process started child PID=$child_pid" );
 
     my $locked = 0;
@@ -97,8 +108,19 @@ subtest '4. AmberDB->ramdisk_daemon_pid_file & ramdisk_ensure_daemon fast-path' 
     is( $pfile, "$db_dir/lock/amberdb_daemon.pid", 'daemon PID file anchored under get_path(lock, ram)' );
 
     # Cross-process active lock -> ramdisk_ensure_daemon returns 1 via O(1) probe without spawning
-    my $holder_code = 'use lib "lib"; use AmberDB::Base::OS; my $fh = AmberDB::Base::OS::os_acquire_pid_lock($ARGV[0], "Daemon"); select(undef, undef, undef, 5);';
-    my $dpid = AmberDB::Base::OS::os_spawn_process( [ $^X, '-e', $holder_code, $pfile ] );
+    my $holder_pl = "$tmp/daemon_holder.pl";
+    open my $hfh, '>', $holder_pl or die $!;
+    print {$hfh} <<'EOF';
+use strict;
+use warnings;
+use lib 'lib';
+use AmberDB::Base::OS;
+my $fh = AmberDB::Base::OS::os_acquire_pid_lock($ARGV[0], $ARGV[1] || 'Daemon');
+select(undef, undef, undef, 5);
+EOF
+    close $hfh;
+
+    my $dpid = AmberDB::Base::OS::os_spawn_process( [ $^X, $holder_pl, $pfile, 'Daemon' ] );
     for ( 1 .. 40 ) {
         last if AmberDB::Base::OS::os_is_pid_locked($pfile);
         Time::HiRes::sleep(0.05);
