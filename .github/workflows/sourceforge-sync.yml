@@ -37,8 +37,9 @@ jobs:
           fi
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
-          printf '%s\n' "${SF_SSH_KEY}" > ~/.ssh/id_sf
+          printf '%s\n' "${SF_SSH_KEY}" | tr -d '\r' > ~/.ssh/id_sf
           chmod 600 ~/.ssh/id_sf
+          ssh-keygen -y -f ~/.ssh/id_sf >/dev/null
           ssh-keyscan -H git.code.sf.net frs.sourceforge.net >> ~/.ssh/known_hosts 2>/dev/null || true
           cat > ~/.ssh/config <<EOF
           Host git.code.sf.net frs.sourceforge.net
