@@ -1,4 +1,4 @@
-# Method: field_filter()
+# Method: filter_field()
 
 [Turkce Dokumantasyon](TR-Method-field_filter) | [English Documentation](Method-field_filter)
 
@@ -10,14 +10,14 @@
 
 ## 1. Definition and Overview
 
-`field_filter()` executes multi-block compound queries (`AND` / `OR`) across inverted field indexes with support for multi-value filters, tier mode selection (`jnktype`), sorting, and pagination.
+`filter_field()` executes multi-block compound queries (`AND` / `OR`) across inverted field indexes with support for multi-value filters, tier mode selection (`jnktype`), sorting, and pagination.
 
 ---
 
 ## 2. Syntax and Signature
 
 ```perl
-my $result = $adb->field_filter($table_id, \%filter_options);
+my $result = $adb->filter_field($table_id, \%filter_options);
 ```
 
 ---
@@ -53,7 +53,7 @@ Returns a hash reference:
 ## 5. Practical Code Example
 
 ```perl
-my $res = $adb->field_filter("catalog_product", {
+my $res = $adb->filter_field("catalog_product", {
     type    => "and",
     filter  => { 1 => "5", 2 => [ "10", "12" ] },
     range   => { block => "price", min => 1000, max => 2500 },
@@ -70,6 +70,6 @@ my @page_products = $adb->read_list("catalog_product", $res->{ids});
 
 ## 6. See Also
 
-- [Method: field_fetch](Method-field_fetch)
+- [Method: fetch_field](Method-field_fetch)
 - [Method: facet_menu](Method-facet_menu)
 - [Method: search_table](Method-search_table)

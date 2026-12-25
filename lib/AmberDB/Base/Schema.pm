@@ -6,7 +6,7 @@ use Carp qw(croak cluck);
 use File::Spec;
 use parent 'AmberDB::Base';
 
-our $VERSION = '5.26.7';
+our $VERSION = '5.26.8';
 my $CREATED  = '2026-09-06';
 
 # Whitelist of inheritable group-level configuration keys from .dbase to member tables
@@ -427,7 +427,7 @@ sub normalize_blocks {
               blocks match_block search_block view_block facet_block filter_block
               suggest_block suggest_join
               slug_block sort_block sort_fields use_facet facet_rules use_junk junk_rules
-              record_index repeat_start repeat_ids field_rules keep_deleted
+              record_index repeat_start repeat_field repeat_ids repeat_search field_rules keep_deleted
             )
         };
         $schema->{use_simple}  = 1;
@@ -447,7 +447,7 @@ sub normalize_blocks {
               blocks match_block search_block view_block facet_block filter_block
               suggest_block suggest_join
               slug_block sort_block sort_fields use_facet facet_rules use_junk junk_rules
-              record_index repeat_start repeat_ids field_rules
+              record_index repeat_start repeat_field repeat_ids repeat_search field_rules
               use_ramdisk ramdisk_ttl use_cache cache_ttl
             )
         };
@@ -957,6 +957,21 @@ sub table_infset {
         my $array = join ", ", @{ $tbl->{$key} };
         next unless $array;
         $table_str .= "\t$key => [ $array ],\n";
+    }
+
+    # Serialize repeat_field and repeat_search (pair or array of pairs)
+    foreach my $rkey (qw(repeat_field repeat_search)) {
+        next unless ref( $tbl->{$rkey} ) eq 'ARRAY' && @{ $tbl->{$rkey} };
+        my $rv = $tbl->{$rkey};
+        my $rv_str;
+        if ( ref( $rv->[0] ) eq 'ARRAY' ) {
+            my @pairs_str = map { "[" . join( ", ", @$_ ) . "]" } @$rv;
+            $rv_str = "[ " . join( ", ", @pairs_str ) . " ]";
+        }
+        else {
+            $rv_str = "[ " . join( ", ", @$rv ) . " ]";
+        }
+        $table_str .= "\t$rkey => $rv_str,\n";
     }
 
     # Serialize sort_block

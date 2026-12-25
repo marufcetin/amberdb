@@ -10,15 +10,15 @@
 
 ## 1. Tanım ve Genel Bakış
 
-**RAM-Disk Paylaşımlı Bellek Hızlandırması**, AmberDB'nin işletim sistemi seviyesinde doğrudan bir paylaşımlı bellek dosya sistemine (Windows'ta `ImDisk` `R:/amberdb_$dbname`, Linux'ta `/dev/shm/amberdb_$dbname` veya macOS'ta `APFS RAM-Disk` `/Volumes/amberdb_$dbname`) bağlanarak mikrosaniyenin altında okuma/yazma erişim sürelerine ulaşmasını sağlayan mimarisidir.
+**RAM-Disk Paylaşımlı Bellek Hızlandırması**, AmberDB'nin işletim sistemi seviyesinde doğrudan bir paylaşımlı bellek dosya sistemine (Linux'ta `/dev/shm/amberdb_$dbname` veya macOS'ta `APFS RAM-Disk` `/Volumes/amberdb_$dbname`) bağlanarak mikrosaniyenin altında okuma/yazma erişim sürelerine ulaşmasını sağlayan mimarisidir.
 
-AmberDB standart Berkeley DB (`DB_File`) hash yapısını kullandığı için önbellek tek bir Perl sürecinin içinde hapsolmaz. Tüm paralel web/arkaplan süreçleri (Starman, Apache mod_perl, Plack worker'ları) aynı paylaşımlı bellek dosyalarına eşzamanlı olarak işletim sistemi page cache ve `flock` kilitleri üzerinden erişir.
+AmberDB standart Berkeley DB (`DB_File`) hash yapısını kullandığı için önbellek tek bir Perl sürecinin içinde hapsolmaz. Tüm paralel web/arkaplan süreçleri (Misk::Server worker'ları) aynı paylaşımlı bellek dosyalarına eşzamanlı olarak işletim sistemi page cache ve `flock` kilitleri üzerinden erişir.
 
 ```text
 RAM-Disk Çok Süreçli Paylaşımlı Bellek Mimarisi
   
  Perl Worker Süreci 1        Perl Worker Süreci 2        Perl Worker Süreci N      
-                     Paylaşımlı RAM-Disk Alanı (/dev/shm, ImDisk R: veya /Volumes)
+                     Paylaşımlı RAM-Disk Alanı (/dev/shmveya /Volumes)
              $ramdisk_dir/table/catalog_category.db & .inx (Bellek İçi Hash)
                                       
                                        Otomatik Şeffaf Eşleme (use_ramdisk)
@@ -83,7 +83,7 @@ $adb->modify_id("catalog_category", 12, @guncel_veri);
 ```
 
 ### RAM-Disk Yönetimi ve Yardımcı Komutlar
-- **Windows (ImDisk):** `bin\setup_windows.bat start 512M R:`, `bin\setup_windows.bat status`, `bin\setup_windows.bat stop R:`
+- **Windows:** Desteklenmez (otomatik olarak yerel disk depolamaya fallback yapar).
 - **Linux:** `/dev/shm` doğrudan kernel tarafından paylaşımlı bellek olarak sunulur.
 - **macOS:** `/Volumes` altındaki APFS RAM-disk birimleri otomatik olarak kullanılır.
 - **Tier 4 Background Daemon:** `perl bin/amberdb_daemon.pl start`

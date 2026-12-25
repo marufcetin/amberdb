@@ -11,7 +11,7 @@
 
 ## 1. Definition and Overview
 
-`keys_only` modifies query methods (`read_all`, `search_table`, `field_fetch`) to return only matching Record IDs rather than deserializing full record payloads from `.db`.
+`keys_only` modifies query methods (`read_all`, `search_table`, `fetch_field`) to return only matching Record IDs rather than deserializing full record payloads from `.db`.
 
 ---
 
@@ -28,4 +28,4 @@ my @all_ids       = $adb->search_table("catalog_product", "laptop", { keys_only 
 
 - [Method: read_all](Method-read_all)
 - [Method: search_table](Method-search_table)
-- [Method: field_fetch](Method-field_fetch)
+- [Method: fetch_field](Method-field_fetch)

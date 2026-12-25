@@ -86,28 +86,13 @@ For high-throughput workloads requiring sub-microsecond ($<1\mu s$) read/write a
 RAM-Disk Mount Architecture
 
  Linux:    /dev/shm/amberdb_$dbname (Native Shared Memory)
- Windows:  R:/amberdb_$dbname (ImDisk Virtual Drive)
  macOS:    /Volumes/amberdb_$dbname (APFS RAM-Disk)
 ```
 
 ### 4.1 RAM-Disk Management and Commands
 
-#### Windows (via ImDisk):
-On Windows, manage the RAM-disk using `bin\setup_windows.bat`:
-```cmd
-:: Mount RAM-disk (512MB on Drive R:):
-bin\setup_windows.bat start 512M R:
-
-:: Check Mount Status:
-bin\setup_windows.bat status
-
-:: Unmount RAM-disk:
-bin\setup_windows.bat stop R:
-```
-
-> [!IMPORTANT]
-> **ImDisk Requirement on Windows:**  
-> To use RAM-disks on Windows, **ImDisk Toolkit** must be installed (`choco install imdisk-toolkit` or via its official installer).
+#### Windows:
+RAM-disk acceleration is not supported on Windows; AmberDB automatically falls back to local disk storage.
 
 #### Linux:
 On Linux, `/dev/shm` is provided directly by the kernel as shared memory and is utilized automatically by AmberDB.

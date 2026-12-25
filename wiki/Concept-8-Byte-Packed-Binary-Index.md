@@ -41,7 +41,7 @@ To paginate through 1,000,000 records to fetch page 50 (records 1,000 to 1,020),
 4. The 20 IDs are unpacked via `unpack("(Q>)*", $slice)` without loading the remaining 999,980 records into memory.
 
 ### `keys_only` Memory-Efficient Query Pipelines
-When passing `keys_only => 1` to `read_all`, `field_fetch`, or `search_table`, AmberDB skips loading and deserializing full record payloads from the `.db` master table. The unpacked binary IDs are returned directly to the caller, reducing memory footprint by over 95%.
+When passing `keys_only => 1` to `read_all`, `fetch_field`, or `search_table`, AmberDB skips loading and deserializing full record payloads from the `.db` master table. The unpacked binary IDs are returned directly to the caller, reducing memory footprint by over 95%.
 
 ---
 

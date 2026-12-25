@@ -41,7 +41,7 @@ Fiziksel 8-Byte Paketli Binary Tampon Yapisi (.inx)
 4. Kesilen 20 ID `unpack("(Q>)*", $dilim)` ile listeye cevrilir. Geriye kalan 999.980 kayit bellege hic yuklenmez.
 
 ### `keys_only` Bellek Tasarrufu
-`read_all`, `field_fetch` veya `search_table` metoduna `keys_only => 1` parametresi gecildiginde, `.db` ana tablosundaki agir kayit govdesi cozulmez. Yalnizca filtreden gecen ID'ler dondurulur; bu sayede RAM tuketimi %95 oraninda duser.
+`read_all`, `fetch_field` veya `search_table` metoduna `keys_only => 1` parametresi gecildiginde, `.db` ana tablosundaki agir kayit govdesi cozulmez. Yalnizca filtreden gecen ID'ler dondurulur; bu sayede RAM tuketimi %95 oraninda duser.
 
 ---
 

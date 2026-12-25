@@ -97,9 +97,9 @@ for my $item (@results) {
 
 
 # =========================================================================
-# STEP 5: MULTI-BLOCK FIELD FILTERING (field_filter)
+# STEP 5: MULTI-BLOCK FIELD FILTERING (filter_field)
 # =========================================================================
-my $filter_result = $adb->field_filter("catalog_product", {
+my $filter_result = $adb->filter_field("catalog_product", {
     type   => "and",
     filter => {
         2 => "Electronics", # Match category in Block 2
@@ -151,7 +151,7 @@ print "8. Product deleted successfully.\n";
 
 > [!IMPORTANT]
 > **List / Array Return Signature Rules:**
-> For `read_all`, `field_fetch`, and `search_table`:
+> For `read_all`, `fetch_field`, and `search_table`:
 > 1. **Paginated Queries (`limit > 0`):** The method returns **`($total_count, @records)`** where the first scalar element is the total matched count integer.
 > 2. **Unpaginated Queries (`limit => 0` or omitted):** The method returns **`@records`** directly.
 >

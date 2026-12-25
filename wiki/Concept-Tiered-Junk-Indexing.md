@@ -99,6 +99,6 @@ my ($all_count, @archive_results) = $adb->search_table(
 ## 5. See Also
 
 - [Method: search_table](Method-search_table)
-- [Method: field_fetch](Method-field_fetch)
+- [Method: fetch_field](Method-field_fetch)
 - [Flag: use_junk](Flag-use_junk)
 - [Flag: jnktype](Flag-jnktype)

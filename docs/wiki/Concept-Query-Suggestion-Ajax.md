@@ -156,7 +156,7 @@ my @results3 = $adb->suggest_table("catalog_books", "george", limit => 5);
 
 - **Prefix Lookups (`w:*` in `.ajx`):** $O(1)$ direct BDB Hash lookup.
 - **Transition Lookups (`n:*` in `.ajx`):** $O(1)$ successive token lookup.
-- **RAM-Disk Support:** When `use_ramdisk => 1` or `2` is configured, `.ajx` is loaded into shared memory (`tmpfs` / `ImDisk`), delivering query response times under **1 millisecond**.
+- **RAM-Disk Support:** When `use_ramdisk => 1` or `2` is configured, `.ajx` is loaded into shared memory (`tmpfs` / `APFS`), delivering query response times under **1 millisecond**.
 
 ---
 

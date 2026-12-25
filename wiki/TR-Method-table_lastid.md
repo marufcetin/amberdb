@@ -33,6 +33,6 @@ print "En Son Uretilen Urun ID: $en_son_id\n";
 
 ## 4. Iliskili Maddeler ve Bakiniz
 
-- [Metot: table_count](TR-Method-table_count)
+- [Metot: count_table](TR-Method-table_count)
 - [Bayrak: auto_id](TR-Flag-auto_id)
 - [Metot: insert_id](TR-Method-insert_id)

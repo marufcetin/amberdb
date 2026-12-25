@@ -64,8 +64,8 @@
 - [exist_id](Method-exist_id)
 - [exist_list](Method-exist_list)
 - [exist_table](Method-exist_table)
-- [table_count](Method-table_count)
-- [table_keys](Method-table_keys)
+- [count_table](Method-table_count)
+- [keys_table](Method-table_keys)
 - [table_lastid](Method-table_lastid)
 - [table_attr](Method-table_attr)
 - [table_create](Method-table_create)
@@ -73,9 +73,9 @@
 ---
 
 ### Search, Query & Facet
-- [field_fetch](Method-field_fetch)
-- [field_count](Method-field_count)
-- [field_filter](Method-field_filter)
+- [fetch_field](Method-field_fetch)
+- [count_field](Method-field_count)
+- [filter_field](Method-field_filter)
 - [search_table](Method-search_table)
 - [suggest_table](Method-suggest_table)
 - [facet_menu](Method-facet_menu)

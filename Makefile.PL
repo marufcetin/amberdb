@@ -14,6 +14,7 @@ WriteMakefile(
     PL_FILES         => {},
     EXE_FILES        => [
         'bin/amberdb',
+        'bin/amberdb.pl',
         'bin/amberdb_cli.pl',
         'bin/amberdb_daemon.pl',
     ],

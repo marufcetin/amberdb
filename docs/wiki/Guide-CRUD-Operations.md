@@ -201,7 +201,7 @@ my $status_hash = $adb->delete_list("member_users", 1001, 1002, 1003);
 | **Create** | `insert_id` | $O(1)$ | `insert_list` | $O(N)$ | 64-bit auto ID allocation & index sync |
 | **Read** | `read_id` | $O(1)$ | `read_list` | $O(K)$ | Authoritative ID at index 0 guarantee |
 | **Exist** | `exist_id` | $O(1)$ | `exist_list` | $O(K)$ | Zero-copy key existence probe |
-| **Read All** | `read_all` | $O(1)^*$ | `table_keys` | $O(1)^*$ | Packed binary index slicing ($^*$paginated) |
+| **Read All** | `read_all` | $O(1)^*$ | `keys_table` | $O(1)^*$ | Packed binary index slicing ($^*$paginated) |
 | **Update** | `modify_id` | $O(1)$ | `modify_list` | $O(N)$ | Stale index cleanup & synchronization |
 | **Delete** | `delete_id` | $O(1)$ | `delete_list` | $O(N)$ | Hard deletion or `keep_deleted` recycle bin |
 

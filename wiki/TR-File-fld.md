@@ -25,6 +25,6 @@ Deger (ID Dizisi):      [Paketlenmis 8-bayt ID'ler: 101, 102, 108, ...]
 
 ## 3. Iliskili Maddeler ve Bakiniz
 
-- [Metot: field_fetch](TR-Method-field_fetch)
-- [Metot: field_filter](TR-Method-field_filter)
+- [Metot: fetch_field](TR-Method-field_fetch)
+- [Metot: filter_field](TR-Method-field_filter)
 - [Dosya: .fac (Facet Indeksi)](TR-File-fac)

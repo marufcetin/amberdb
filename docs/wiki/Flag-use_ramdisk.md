@@ -11,7 +11,7 @@
 
 ## 1. Definition and Overview
 
-`use_ramdisk` enables AmberDB's transparent physical RAM-disk acceleration layer (Linux `tmpfs`, macOS `APFS RAM-Disk` via `hdiutil`, or Windows `ImDisk`). It routes table file I/O to high-speed shared memory while ensuring persistent data integrity on permanent disk.
+`use_ramdisk` enables AmberDB's transparent physical RAM-disk acceleration layer (Linux `tmpfs`, macOS `APFS RAM-Disk` via `hdiutil`). It routes table file I/O to high-speed shared memory while ensuring persistent data integrity on permanent disk.
 
 The system runs completely in the background: developers interact with accelerated tables using only standard CRUD methods (`insert_id`, `read_id`, `search_table`, `modify_id`).
 

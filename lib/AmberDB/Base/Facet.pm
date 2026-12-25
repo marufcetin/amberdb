@@ -4,7 +4,7 @@ use 5.016;
 use warnings;
 use Carp qw(croak cluck);
 
-our $VERSION = '5.26.7';
+our $VERSION = '5.26.8';
 my $CREATED  = '2026-08-28';
 
 # $adb->facet_rules($table_info, @record);
@@ -296,7 +296,7 @@ sub field_fltkeys {
                 unless (@all_active) {
                     ( undef, @all_active ) = $self->index_get( $index_path, "keys" ) if -e $index_path;
                 }
-                @all_active = $self->table_keys($tableid) unless @all_active;
+                @all_active = $self->keys_table($tableid) unless @all_active;
                 my @scoped = $self->filter_ids_by_range( $tableid, \@all_active, $ranges );
                 $base_scope = \@scoped;
             }
@@ -316,7 +316,7 @@ sub field_fltkeys {
 
     my @base_ids;
     if (%excl) {
-        my $filter_obj = $self->field_filter(
+        my $filter_obj = $self->filter_field(
             $tableid,
             {
                 type     => 'and',
@@ -446,7 +446,7 @@ sub field_allfltkeys {
                 unless (@all_active) {
                     ( undef, @all_active ) = $self->index_get( $index_path, "keys" ) if -e $index_path;
                 }
-                @all_active = $self->table_keys($tableid) unless @all_active;
+                @all_active = $self->keys_table($tableid) unless @all_active;
                 my @scoped = $self->filter_ids_by_range( $tableid, \@all_active, $ranges );
                 $base_scope = \@scoped;
             }
@@ -661,7 +661,7 @@ sub _facet_parse_args {
             unless (@all_active) {
                 ( undef, @all_active ) = $self->index_get( $index_path, "keys" ) if -e $index_path;
             }
-            @all_active = $self->table_keys($tableid) unless @all_active;
+            @all_active = $self->keys_table($tableid) unless @all_active;
             my @scoped = $self->filter_ids_by_range( $tableid, \@all_active, $ranges );
             $base_scope = \@scoped;
         }
@@ -762,7 +762,7 @@ sub _facet_filter_ids {
     my $all_filtered_ids = [];
 
     if ( $active_filter && %$active_filter ) {
-        my $f_res = $self->field_filter(
+        my $f_res = $self->filter_field(
             $tableid,
             {
                 type   => 'and',
@@ -786,7 +786,7 @@ sub _facet_filter_ids {
         unless (@all_active) {
             ( undef, @all_active ) = $self->index_get( $index_path, "keys" ) if -e $index_path;
         }
-        @all_active = $self->table_keys($tableid) unless @all_active;
+        @all_active = $self->keys_table($tableid) unless @all_active;
         $all_filtered_ids = \@all_active;
     }
 
@@ -904,7 +904,7 @@ sub _facet_calc_counts {
             }
         }
         else {
-            my $fobj = $self->field_filter(
+            my $fobj = $self->filter_field(
                 $tableid,
                 {
                     type   => 'and',
@@ -985,7 +985,7 @@ sub _facet_build_groups {
         if ( ref($cfg) eq 'HASH' && $cfg->{filter_block} ) {
             my @fb = @{ $cfg->{filter_block} };
             my ( $fb_blk, $fb_op, $fb_val ) = @fb == 3 ? @fb : ( $fb[0], 'eq', $fb[1] );
-            my $all_map = $self->field_keyvals( $cfg->{table}, $fb_blk );
+            my $all_map = $self->scan_field( $cfg->{table}, $fb_blk );
             my %allowed;
             for my $k ( keys %$all_map ) {
                 if ( $self->_cmp_op( $k, $fb_op, $fb_val ) ) {

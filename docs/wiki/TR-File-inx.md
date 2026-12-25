@@ -27,4 +27,4 @@ Kayit ID:     [ID #1]  [ID #2]  [ID #3]  ...
 
 - [Kavram: 8-Byte Paketli Binary Indeks](TR-Concept-8-Byte-Packed-Binary-Index)
 - [Metot: read_all](TR-Method-read_all)
-- [Metot: table_count](TR-Method-table_count)
+- [Metot: count_table](TR-Method-table_count)

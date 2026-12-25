@@ -11,7 +11,7 @@
 
 ## 1. Tanım ve Genel Bakış
 
-`use_ramdisk`, AmberDB'nin şeffaf fiziksel RAM-disk hızlandırma katmanını (Linux `tmpfs`, macOS `APFS RAM-Disk` / `hdiutil` veya Windows `ImDisk`) etkinleştirir. Tablo dosyası G/Ç işlemlerini yüksek hızlı paylaşımlı belleğe yönlendirirken kalıcı disk üzerindeki veri bütünlüğünü korur.
+`use_ramdisk`, AmberDB'nin şeffaf fiziksel RAM-disk hızlandırma katmanını (Linux `tmpfs`, macOS `APFS RAM-Disk` / `hdiutil`) etkinleştirir. Tablo dosyası G/Ç işlemlerini yüksek hızlı paylaşımlı belleğe yönlendirirken kalıcı disk üzerindeki veri bütünlüğünü korur.
 
 Sistem tamamen arka planda çalışır; geliştiriciler hızlandırılmış tablolarla yalnızca standart CRUD metotlarını (`insert_id`, `read_id`, `search_table`, `modify_id`) kullanarak çalışır.
 

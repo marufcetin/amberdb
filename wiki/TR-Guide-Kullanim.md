@@ -97,9 +97,9 @@ for my $u (@sonuclar) {
 
 
 # =========================================================================
-# ADIM 5: COKLU BLOK VE ALAN FILTRELEME (field_filter)
+# ADIM 5: COKLU BLOK VE ALAN FILTRELEME (filter_field)
 # =========================================================================
-my $filtre_sonuc = $adb->field_filter("catalog_product", {
+my $filtre_sonuc = $adb->filter_field("catalog_product", {
     type   => "and",
     filter => {
         2 => "Elektronik", # 2. blok kategoride "Elektronik" olanlar
@@ -151,7 +151,7 @@ print "8. Urun basariyla silindi.\n";
 
 > [!IMPORTANT]
 > **List / Array Donus Kurallari:**
-> `read_all`, `field_fetch` ve `search_table` metotlarinda:
+> `read_all`, `fetch_field` ve `search_table` metotlarinda:
 > 1. **Sayfali Sorgularda (`limit > 0`):** Metot **`($toplam_sayi, @kayitlar)`** dondurur. Ilk skalar eslesen toplam sayidir.
 > 2. **Sayfasiz Sorgularda (`limit => 0` veya verilmezse):** Metot dogrudan **`@kayitlar`** dondurur.
 >

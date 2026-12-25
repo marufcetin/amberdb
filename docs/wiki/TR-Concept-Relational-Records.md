@@ -50,7 +50,7 @@ Tablo semasinda `match_block => [ 2 ]` tanimlandiginda, motor `"5,12,89"` degeri
 
 ```perl
 # 12 Numarali kategorideki tum urunleri SIFIR JOIN ile $O(1) hizinda bul:
-my @urunler = $adb->field_fetch("catalog_product", 2, 12);
+my @urunler = $adb->fetch_field("catalog_product", 2, 12);
 ```
 
 ---
@@ -128,6 +128,6 @@ Bu sayede hem tekillik (`valid => "unique"`) garanti altina alinir hem de devasa
 - [Kavram: JOIN-Free Mimari](TR-Concept-JOIN-Free-Architecture)
 - [Kavram: Tekrarli Genisleyen Bloklar](TR-Concept-Repeat-Blocks)
 - [Kavram: Fonetik Aksan Arama](TR-Concept-Phonetic-Accent-Search)
-- [Metot: field_fetch](TR-Method-field_fetch)
+- [Metot: fetch_field](TR-Method-field_fetch)
 - [Metot: search_table](TR-Method-search_table)
 - [Dosya: .fld](TR-File-fld) · [Dosya: .src](TR-File-src) · [Dosya: .unq](TR-File-unq)

@@ -229,8 +229,8 @@ subtest 'Transaction Rollback with RAM-Disk' => sub {
 subtest 'ramdisk_setup helper scripts naming & detection' => sub {
     plan tests => 8;
     my $info = $adb->ramdisk_setup();
-    like( $info->{script_pl}, qr/amberdb_cli\.pl$/, 'script_pl points to amberdb_cli.pl' );
-    like( $info->{script_bat}, qr/setup_windows\.bat$/, 'script_bat points to setup_windows.bat' );
+    like( $info->{script_pl}, qr/amberdb\.pl$/, 'script_pl points to amberdb.pl' );
+    ok( !defined $info->{script_bat}, 'script_bat is undef (Windows ImDisk removed)' );
 
     # Config registration during AmberDB->new
     is( $adb->config('ramdisk_mounted'), 1, 'config ramdisk_mounted is 1 under test emulation' );

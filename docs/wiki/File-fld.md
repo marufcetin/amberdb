@@ -25,6 +25,6 @@ Value (Packed IDs):  [Packed 8-byte IDs: 101, 102, 108, ...]
 
 ## 3. See Also
 
-- [Method: field_fetch](Method-field_fetch)
-- [Method: field_filter](Method-field_filter)
+- [Method: fetch_field](Method-field_fetch)
+- [Method: filter_field](Method-field_filter)
 - [File: .fac (Facet Index)](File-fac)

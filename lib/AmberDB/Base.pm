@@ -9,7 +9,7 @@ use Fcntl qw(:DEFAULT :flock);
 use AmberDB::Base::OS;
 use parent qw(AmberDB::Locale AmberDB::Array);
 
-our $VERSION = '5.26.7';
+our $VERSION = '5.26.8';
 my $CREATED  = '2012-06-06';
 
 # ------------------------------------------------

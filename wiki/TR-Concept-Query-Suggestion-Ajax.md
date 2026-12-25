@@ -156,7 +156,7 @@ my @oneriler3 = $adb->suggest_table("catalog_books", "ahmet", limit => 5);
 
 - **Prefix Lookups (`.ajx` icinde `w:*`):** $O(1)$ dogrudan BDB Hash anahtar erisimi. Tek bir anahtar okumasinda en iyi 10 aday hazir doner.
 - **Transition Lookups (`.ajx` icinde `n:*`):** $O(1)$ ardil kelime listesi erisimi.
-- **RAM-Disk Uyumu:** Tabloda `use_ramdisk => 1` veya `2` tanimli oldugunda, `.ajx` dosyasi isletim sisteminin paylasimli bellek alanina (`tmpfs` / `ImDisk`) kopyalanir. Bu sayede her bir Ajax sorgusu **1 milisaniyenin altinda** tamamlanir.
+- **RAM-Disk Uyumu:** Tabloda `use_ramdisk => 1` veya `2` tanimli oldugunda, `.ajx` dosyasi isletim sisteminin paylasimli bellek alanina (`tmpfs` / `APFS`) kopyalanir. Bu sayede her bir Ajax sorgusu **1 milisaniyenin altinda** tamamlanir.
 
 ---
 

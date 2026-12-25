@@ -27,4 +27,4 @@ Record ID:    [ID #1]  [ID #2]  [ID #3]  ...
 
 - [Concept: 8-Byte Packed Binary Index](Concept-8-Byte-Packed-Binary-Index)
 - [Method: read_all](Method-read_all)
-- [Method: table_count](Method-table_count)
+- [Method: count_table](Method-table_count)

@@ -36,7 +36,9 @@ While Global Flags govern the entire database session, Table Schema Flags allow 
 | **`sort_block`** | `ARRAY-ref`| `[]` | 1-based block indexes pre-sorted into `.inx` binary indexes (e.g. `[ 3, 1 ]`). |
 | **`slug_block`** | `ARRAY-ref`| `[]` | Array of block indices composed into `.slg` bidirectional URL slug map (e.g. `[1, 4, 2]` $\rightarrow$ `1/4/2`). |
 | **`repeat_start`**| `integer` | `undef`| Starting block index for dynamic repeating child rows (e.g. order line items). |
-| **`repeat_ids`** | `integer` | `undef`| Target summary block where extracted child item IDs are joined and stored. |
+| **`repeat_ids`** | `integer` | `undef`| Target summary block where extracted child item primary IDs (`$_->[0]`) are joined with commas. |
+| **`repeat_field`**| `ARRAY-ref`| `undef`| Maps child sub-fields (`[target_blk, sub_idx]` or `[ [target_blk, sub_idx], ... ]`) into target blocks as unique sorted comma-separated values. |
+| **`repeat_search`**| `ARRAY-ref`| `undef`| Maps child text sub-fields (`[target_blk, sub_idx]` or `[ [target_blk, sub_idx], ... ]`) into target blocks as sanitized sorted search words via `get_words()`. |
 
 ---
 

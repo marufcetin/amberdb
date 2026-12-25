@@ -1,4 +1,4 @@
-# Metot: field_filter()
+# Metot: filter_field()
 
 [Turkce Dokumantasyon](TR-Method-field_filter) | [English Documentation](Method-field_filter)
 
@@ -10,14 +10,14 @@
 
 ## 1. Tanim ve Genel Bakis
 
-`field_filter()`, birden fazla alan uzerinde kombine (`AND` / `OR`) filtreleme sorgulari yurutur. Coklu deger eslemeyi, katman secimini (`jnktype`), siralamayi ve sayfalamayi destekler.
+`filter_field()`, birden fazla alan uzerinde kombine (`AND` / `OR`) filtreleme sorgulari yurutur. Coklu deger eslemeyi, katman secimini (`jnktype`), siralamayi ve sayfalamayi destekler.
 
 ---
 
 ## 2. Sozdizimi ve Imza
 
 ```perl
-my $sonuc = $adb->field_filter($tablo_adi, \%filtre_secenekleri);
+my $sonuc = $adb->filter_field($tablo_adi, \%filtre_secenekleri);
 ```
 
 ---
@@ -53,7 +53,7 @@ Asagidaki formatta bir hash referansi dondurur:
 ## 5. Pratik Kod Ornegi
 
 ```perl
-my $res = $adb->field_filter("catalog_product", {
+my $res = $adb->filter_field("catalog_product", {
     type    => "and",
     filter  => { 1 => "5", 2 => [ "10", "12" ] },
     range   => { block => "price", min => 1000, max => 2500 },
@@ -70,6 +70,6 @@ my @urunler = $adb->read_list("catalog_product", $res->{ids});
 
 ## 6. Iliskili Maddeler ve Bakiniz
 
-- [Metot: field_fetch](TR-Method-field_fetch)
+- [Metot: fetch_field](TR-Method-field_fetch)
 - [Metot: facet_menu](TR-Method-facet_menu)
 - [Metot: search_table](TR-Method-search_table)

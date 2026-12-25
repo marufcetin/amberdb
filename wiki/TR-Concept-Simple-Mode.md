@@ -36,7 +36,7 @@ insert_id() > Dogrudan .db Tablosuna Yazar (Sifir Indeks Yuku, Maksimum Yazma Hi
 
 Basit Modda:
 - Birincil anahtar islemleri (`insert_id`, `read_id`, `modify_id`, `delete_id`, `exist_id`) tam ACID guvencesiyle en yuksek $O(1)$ hizinda calisir.
-- Filtreleme sorgulari (`field_fetch`) otomatik olarak C seviyesinde hizli ardil tablo taramasina (`recs_scan`) duser.
+- Filtreleme sorgulari (`fetch_field`) otomatik olarak C seviyesinde hizli ardil tablo taramasina (`recs_scan`) duser.
 
 ---
 

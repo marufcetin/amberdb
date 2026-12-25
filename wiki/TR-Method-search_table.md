@@ -64,6 +64,6 @@ my @tum_idleri           = $adb->search_table("catalog_product", "kulaklik", { k
 ## 5. Iliskili Maddeler ve Bakiniz
 
 - [Kavram: Fonetik Aksan Arama](TR-Concept-Phonetic-Accent-Search)
-- [Metot: field_fetch](TR-Method-field_fetch)
+- [Metot: fetch_field](TR-Method-field_fetch)
 - [Metot: facet_menu](TR-Method-facet_menu)
 - [Dosya: .src (Arama Indeksi)](TR-File-src)

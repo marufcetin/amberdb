@@ -57,7 +57,7 @@ my $search_brands = $adb->field_fltkeys("catalog_product", {
 
 ## 5. See Also
 
-- [Method: field_filter](Method-field_filter)
+- [Method: filter_field](Method-field_filter)
 - [Method: facet_menu](Method-facet_menu)
 - [Method: field_allfltkeys](Method-field_allfltkeys)
 - [Concept: Disjunctive Faceting](Concept-Disjunctive-Faceting)

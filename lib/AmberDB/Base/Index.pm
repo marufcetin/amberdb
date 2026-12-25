@@ -4,7 +4,7 @@ use 5.016;
 use warnings;
 use Carp qw(croak cluck);
 
-our $VERSION = '5.26.7';
+our $VERSION = '5.26.8';
 my $CREATED  = '2021-05-24';
 
 # =====================================================================
@@ -198,25 +198,83 @@ sub rdbm_target {
     return ( $t, $b );
 }
 
-# my @record = $self->repeat_fields($table_info, @record);
+# my @record = $self->repeat_fields($table_info, $tableid, @record);
 # ------------------------------------------------
 sub repeat_fields {
 
-    my ( $self, $table_info, @record ) = @_;
+    my ( $self, $table_info, $tableid, @record ) = @_;
 
     ref($table_info) eq 'HASH' or return @record;
 
-    my $rep_ids   = $table_info->{repeat_ids};
-    my $rep_start = $table_info->{repeat_start};
+    my $rep_start  = $table_info->{repeat_start};
+    my $rep_ids    = $table_info->{repeat_ids};
+    my $rep_field  = $table_info->{repeat_field};
+    my $rep_search = $table_info->{repeat_search};
 
-    return @record unless $rep_ids && $rep_start;
+    my $has_rep_field  = ( ref($rep_field) eq 'ARRAY' && @$rep_field ) ? 1 : 0;
+    my $has_rep_search = ( ref($rep_search) eq 'ARRAY' && @$rep_search ) ? 1 : 0;
 
-    if ( $rep_start <= $#record ) {
-        my @repeat = @record[ $rep_start .. $#record ];
-        $record[$rep_ids] = join ",", grep { defined $_ && length($_) } map { ref($_) eq 'ARRAY' ? $_->[0] : $_ } @repeat;
+    return @record unless $rep_start && ( $rep_ids || $has_rep_field || $has_rep_search );
+
+    my @repeat = ( $rep_start <= $#record ) ? @record[ $rep_start .. $#record ] : ();
+
+    if ($rep_ids) {
+        if (@repeat) {
+            $record[$rep_ids] = join ",", grep { defined $_ && length($_) } map { ref($_) eq 'ARRAY' ? $_->[0] : $_ } @repeat;
+        }
+        else {
+            $record[$rep_ids] = "" if $rep_ids < @record;
+        }
     }
-    else {
-        $record[$rep_ids] = "" if $rep_ids < @record;
+
+    if ($has_rep_field) {
+        my @pairs = ( ref( $rep_field->[0] ) eq 'ARRAY' ) ? @$rep_field : ($rep_field);
+        foreach my $pair (@pairs) {
+            next unless ref($pair) eq 'ARRAY' && @$pair >= 2;
+            my ( $t_blk, $sub_idx ) = @$pair;
+            next unless defined $t_blk && $t_blk =~ /^\d+$/ && $t_blk > 0;
+            next unless defined $sub_idx && $sub_idx =~ /^\d+$/;
+
+            if (@repeat) {
+                my %uniq;
+                for my $item (@repeat) {
+                    next unless ref($item) eq 'ARRAY';
+                    my $val = $item->[$sub_idx];
+                    next unless defined $val && length($val);
+                    $uniq{$val} = 1;
+                }
+                $record[$t_blk] = %uniq ? join( ",", sort keys %uniq ) : "";
+            }
+            else {
+                $record[$t_blk] = "" if $t_blk < @record;
+            }
+        }
+    }
+
+    if ($has_rep_search) {
+        my @pairs = ( ref( $rep_search->[0] ) eq 'ARRAY' ) ? @$rep_search : ($rep_search);
+        foreach my $pair (@pairs) {
+            next unless ref($pair) eq 'ARRAY' && @$pair >= 2;
+            my ( $s_blk, $sub_idx ) = @$pair;
+            next unless defined $s_blk && $s_blk =~ /^\d+$/ && $s_blk > 0;
+            next unless defined $sub_idx && $sub_idx =~ /^\d+$/;
+
+            if (@repeat) {
+                my $joined = join " ",
+                  grep { defined $_ && length($_) }
+                  map  { ref($_) eq 'ARRAY' ? $_->[$sub_idx] : undef } @repeat;
+                if ( length($joined) ) {
+                    my %words = $self->get_words( $joined, "write", $tableid );
+                    $record[$s_blk] = %words ? join( " ", sort keys %words ) : "";
+                }
+                else {
+                    $record[$s_blk] = "";
+                }
+            }
+            else {
+                $record[$s_blk] = "" if $s_blk < @record;
+            }
+        }
     }
 
     return @record;
@@ -2663,9 +2721,12 @@ Returns C<($target_table, $target_blk)> if the specified schema block is configu
 
   my ($target_table, $target_blk) = $adb->rdbm_target($schema, 2);
 
-=head2 repeat_fields($table_info, @record)
+=head2 repeat_fields($table_info, $tableid, @record)
 
-Consolidates dynamic repeat columns (defined in C<$table_info-E<gt>{repeat_ids}> and C<repeat_start>) into a single comma-separated value.
+Synchronizes summary blocks from dynamic repeat columns starting at C<$table_info-E<gt>{repeat_start}>:
+C<repeat_ids> joins each row's primary ID (C<$_-E<gt>[0]>) with commas;
+C<repeat_field> (C<[ [target_blk, sub_idx], ... ]>) writes unique sorted comma-separated values for each mapped sub-field;
+C<repeat_search> (C<[target_blk, sub_idx]> or C<[ [target_blk, sub_idx], ... ]>) writes sanitized sorted search words produced by C<get_words($joined, "write", $tableid)>.
 
 =head2 Low-Level Index Maintenance Methods
 

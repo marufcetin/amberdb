@@ -11,7 +11,7 @@
 
 ## 1. Tanim ve Genel Bakis
 
-`keys_only`, sorgu metotlarinin (`read_all`, `search_table`, `field_fetch`) `.db` tablosundaki kayitlari acmak yerine yalnizca eslesen Record ID listesini dondurmesini saglar.
+`keys_only`, sorgu metotlarinin (`read_all`, `search_table`, `fetch_field`) `.db` tablosundaki kayitlari acmak yerine yalnizca eslesen Record ID listesini dondurmesini saglar.
 
 ---
 
@@ -28,4 +28,4 @@ my @tum_ideler      = $adb->search_table("catalog_product", "laptop", { keys_onl
 
 - [Metot: read_all](TR-Method-read_all)
 - [Metot: search_table](TR-Method-search_table)
-- [Metot: field_fetch](TR-Method-field_fetch)
+- [Metot: fetch_field](TR-Method-field_fetch)

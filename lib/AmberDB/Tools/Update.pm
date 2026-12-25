@@ -11,7 +11,7 @@ use Cwd qw(abs_path getcwd);
 use version;
 use AmberDB::Base::OS;
 
-our $VERSION = '5.26.7';
+our $VERSION = '5.26.8';
 my $CREATED  = '2018-10-08';
 
 sub new {

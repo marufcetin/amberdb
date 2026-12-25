@@ -17,7 +17,7 @@ Perl cekirdegiyle birlikte standart olarak gelen `DB_File` C kutuphanesi, diskte
 ```text
 AmberDB ve Berkeley DB (DB_File) Katmanlari
 
-  Uygulama CRUD & Sorgular ($adb->read_id, search_table, field_filter)
+  Uygulama CRUD & Sorgular ($adb->read_id, search_table, filter_field)
                                 |
                                 v
  ┌─────────────────────────────────────────────────────────────┐
@@ -53,7 +53,7 @@ AmberDB'nin tasariminda harici bir veritabani istemcisi (MySQL, Postgres, Mongo)
 - Sik okunan veriler disk I/O'suna gitmeden dogrudan RAM uzerinden mikrosaniyeler icinde okunur.
 
 ### 3. Coklu Surec (Multi-Process) Eszamanliligi ve `flock` Guvenligi
-- AmberDB, Perl'in cok surecli (Fork / Worker) mimarisinde (Starman, Plack, Apache FCGI/mod_perl) mukemmel calisir.
+- AmberDB, Perl'in cok surecli (Fork / Worker) mimarisinde (Misk::Server) mukemmel calisir.
 - Tum isci surecler ayni `.db` ve `.inx` dosyalarina isletim sistemi duzeyindeki atomik `flock` kilitleri ve paylasimli bellek ile eszamanli erisebilir.
 
 ### 4. Minimal Kaynak Tuketimi ve Bagimsizlik

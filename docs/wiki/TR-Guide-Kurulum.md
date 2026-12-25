@@ -86,28 +86,13 @@ AmberDB, yuksek trafikli tablolarda mikrosaniye alti ($<1\mu s$) okuma/yazma hiz
 RAM-Disk Baglanti Mimarisi
 
  Linux:    /dev/shm/amberdb_$dbname (Yerel Paylasimli Bellek)
- Windows:  R:/amberdb_$dbname (ImDisk Sanal Surucu)
  macOS:    /Volumes/amberdb_$dbname (APFS RAM-Disk)
 ```
 
 ### 4.1 RAM-Disk Yonetimi ve Komutlar
 
-#### Windows (ImDisk ile):
-Windows ortamında `bin\setup_windows.bat` betiği ile RAM-disk yönetilir:
-```cmd
-:: RAM-Diski Baslatma (512MB, R: Surucusu):
-bin\setup_windows.bat start 512M R:
-
-:: Durum Denetimi:
-bin\setup_windows.bat status
-
-:: RAM-Diski Sonlandirma:
-bin\setup_windows.bat stop R:
-```
-
-> [!IMPORTANT]
-> **Windows'ta ImDisk Gereksinimi:**  
-> Windows ortaminda RAM-disk kullanmak icin sisteminizde **ImDisk Toolkit** kurulu olmalidir (`choco install imdisk-toolkit` veya resmi yukleyiciden).
+#### Windows:
+Windows ortamında RAM-disk hızlandırma desteklenmez; AmberDB otomatik olarak yerel disk depolamaya fallback yapar.
 
 #### Linux:
 Linux ortamında `/dev/shm` dizini işletim sistemi tarafından doğrudan paylaşımlı bellek olarak sunulur ve AmberDB tarafından otomatik olarak kullanılır.

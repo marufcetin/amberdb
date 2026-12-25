@@ -33,6 +33,6 @@ print "Highest Allocated Product ID: $latest_id\n";
 
 ## 4. See Also
 
-- [Method: table_count](Method-table_count)
+- [Method: count_table](Method-table_count)
 - [Flag: auto_id](Flag-auto_id)
 - [Method: insert_id](Method-insert_id)

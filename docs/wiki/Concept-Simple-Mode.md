@@ -36,7 +36,7 @@ insert_id() > Writes directly to .db (Zero Index Overhead, Maximum Ingestion Spe
 
 In Simple Mode:
 - Primary key operations (`insert_id`, `read_id`, `modify_id`, `delete_id`, `exist_id`) run with full ACID safety at maximum $O(1)$ speed.
-- Filtered lookups (`field_fetch`) automatically fall back to fast C-level sequential table scans (`recs_scan`).
+- Filtered lookups (`fetch_field`) automatically fall back to fast C-level sequential table scans (`recs_scan`).
 
 ---
 

@@ -17,7 +17,7 @@ Provided as a standard Perl core extension, `DB_File` maps on-disk files directl
 ```text
 AmberDB and Berkeley DB (DB_File) Stack
 
-  Application CRUD & Queries ($adb->read_id, search_table, field_filter)
+  Application CRUD & Queries ($adb->read_id, search_table, filter_field)
                                 |
                                 v
  ┌─────────────────────────────────────────────────────────────┐
@@ -53,7 +53,7 @@ The deliberate architectural choice of `DB_File` over client-server engines (MyS
 - Frequently queried records are served directly from OS RAM at microsecond speeds without incurring physical disk I/O.
 
 ### 3. Multi-Process Concurrency & `flock` Safety
-- AmberDB thrives in multi-process Perl web server environments (Starman, Apache mod_perl, Plack workers).
+- AmberDB thrives in multi-process Perl web server environments (Misk::Server).
 - All independent worker processes access the same `.db` and `.inx` files concurrently with atomic POSIX `flock` synchronization.
 
 ### 4. Zero External Dependencies & Minimal Resource Footprint

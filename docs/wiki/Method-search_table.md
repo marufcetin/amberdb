@@ -64,6 +64,6 @@ my @all_ids               = $adb->search_table("catalog_product", "headset", { k
 ## 5. See Also
 
 - [Concept: Phonetic Accent Search](Concept-Phonetic-Accent-Search)
-- [Method: field_fetch](Method-field_fetch)
+- [Method: fetch_field](Method-field_fetch)
 - [Method: facet_menu](Method-facet_menu)
 - [File: .src (Search Index)](File-src)

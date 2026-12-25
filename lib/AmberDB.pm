@@ -27,7 +27,7 @@ use parent qw(
 our $DB_HASH;
 our $hash_info;
 
-our $VERSION = '5.26.7';
+our $VERSION = '5.26.8';
 my $CREATED  = '2004-08-18';
 
 
@@ -271,7 +271,7 @@ sub insert_id {
 
     # shorten the chain
     my $table_info = $self->table_info($tableid);
-    (undef, @record) = $self->repeat_fields( $table_info, $rid, @record );
+    (undef, @record) = $self->repeat_fields( $table_info, $tableid, $rid, @record );
 
     my $use_ramdisk = $table_info->{use_ramdisk} // 0;
     $use_ramdisk = $self->normalize_ramdisk_tier($use_ramdisk);
@@ -479,7 +479,7 @@ sub insert_list {
             }
         }
     }
-    my $has_repeat = ($table_info->{repeat_ids} && $table_info->{repeat_start}) ? 1 : 0;
+    my $has_repeat = ( $table_info->{repeat_start} && ( $table_info->{repeat_field} || $table_info->{repeat_ids} || ( defined $table_info->{repeat_search} && $table_info->{repeat_search} ne '' ) ) ) ? 1 : 0;
 
     my $initial_lastid = $self->table_lastid($tableid) // 0;
     my $cached_auto    = $self->get_cache( $tableid, 'last_autoid' );
@@ -520,7 +520,7 @@ sub insert_list {
         }
 
         $record = [ $rid, @fields ];
-        $record = [ $self->repeat_fields( $table_info, @$record ) ] if $has_repeat;
+        $record = [ $self->repeat_fields( $table_info, $tableid, @$record ) ] if $has_repeat;
 
         # Duplicate check only needed if $rid is non-numeric or <= initial_lastid
         if ( $db && ( $rid !~ /^\d+$/ || $rid <= $initial_lastid ) ) {
@@ -656,7 +656,7 @@ sub update_id {
     }
 
     my $table_info = $self->table_info($tableid);
-    (undef, @record) = $self->repeat_fields( $table_info, $rid, @record );
+    (undef, @record) = $self->repeat_fields( $table_info, $tableid, $rid, @record );
 
     my $table_path = $self->table_path($tableid);
     my $file_path  = "$table_path.$self->{db_ext}";
@@ -856,7 +856,7 @@ sub update_list {
     my $target_file    = ( $is_async_write && $ram_file ) ? $ram_file : $file_path;
 
     my $has_unique = ( $table_info->{valid} && grep { /unique/i } values %{ $table_info->{valid} } ) ? 1 : 0;
-    my $has_repeat = ( $table_info->{repeat} && %{ $table_info->{repeat} } ) ? 1 : 0;
+    my $has_repeat = ( $table_info->{repeat_start} && ( $table_info->{repeat_field} || $table_info->{repeat_ids} || ( defined $table_info->{repeat_search} && $table_info->{repeat_search} ne '' ) ) ) ? 1 : 0;
 
     my ( @valid_inputs, @input_rids );
     foreach my $record (@records) {
@@ -903,7 +903,7 @@ sub update_list {
 
         my $new_record = [ $rid, @data ];
         if ($has_repeat) {
-            $new_record = [ $self->repeat_fields( $table_info, @$new_record ) ];
+            $new_record = [ $self->repeat_fields( $table_info, $tableid, @$new_record ) ];
         }
 
         push @records_to_put, [ $rid, $self->db_encode( @{$new_record}[ 1 .. $#$new_record ] ) ];
@@ -966,10 +966,6 @@ sub update_list {
 
     return \%statu;
 }
-
-# Standard SQL/CRUD aliases
-sub modify_id   { shift->update_id(@_) }
-sub modify_list { shift->update_list(@_) }
 
 # Updates a field value in an existing record.
 # Supports updating fixed schema blocks:
@@ -1171,9 +1167,9 @@ sub update_field {
     }
     $new_rec[$blk_idx] = $new_val;
 
-    # If repeating records exist, synchronize repeat_ids
-    if ( $table_info && $table_info->{repeat_ids} && $table_info->{repeat_start} ) {
-        @new_rec = $self->repeat_fields( $table_info, @new_rec );
+    # If repeating records exist, synchronize repeat_field / repeat_ids / repeat_search
+    if ( $table_info && $table_info->{repeat_start} && ( $table_info->{repeat_field} || $table_info->{repeat_ids} || ( defined $table_info->{repeat_search} && $table_info->{repeat_search} ne '' ) ) ) {
+        @new_rec = $self->repeat_fields( $table_info, $tableid, @new_rec );
     }
 
     my ( $rid_norm, @fields_norm ) = @new_rec;
@@ -1325,8 +1321,8 @@ sub insert_field {
         push @new_rec, $item;
     }
 
-    if ( $table_info->{repeat_ids} ) {
-        @new_rec = $self->repeat_fields( $table_info, @new_rec );
+    if ( $table_info->{repeat_field} || $table_info->{repeat_ids} || ( defined $table_info->{repeat_search} && $table_info->{repeat_search} ne '' ) ) {
+        @new_rec = $self->repeat_fields( $table_info, $tableid, @new_rec );
     }
 
     my ( $rid_norm, @fields_norm ) = @new_rec;
@@ -1470,8 +1466,8 @@ sub delete_field {
     my @new_rec = @old_rec;
     splice( @new_rec, $del_idx, 1 );
 
-    if ( $table_info->{repeat_ids} ) {
-        @new_rec = $self->repeat_fields( $table_info, @new_rec );
+    if ( $table_info->{repeat_field} || $table_info->{repeat_ids} || ( defined $table_info->{repeat_search} && $table_info->{repeat_search} ne '' ) ) {
+        @new_rec = $self->repeat_fields( $table_info, $tableid, @new_rec );
     }
 
     my ( $rid_norm, @fields_norm ) = @new_rec;
@@ -2356,9 +2352,9 @@ sub deflate {
             }
         }
 
-        # Auto-populate repeat_ids summary field if repeat_ids and repeat_start are configured
-        if ( $table_info && $table_info->{repeat_ids} && $table_info->{repeat_start} ) {
-            @arr = $self->repeat_fields( $table_info, @arr );
+        # Auto-populate repeat_field / repeat_ids and repeat_search summary fields if configured
+        if ( $table_info && $table_info->{repeat_start} && ( $table_info->{repeat_field} || $table_info->{repeat_ids} || ( defined $table_info->{repeat_search} && $table_info->{repeat_search} ne '' ) ) ) {
+            @arr = $self->repeat_fields( $table_info, $tableid, @arr );
         }
 
         push @deflated, \@arr;
@@ -3063,7 +3059,7 @@ sub read_firstid {
     }
 
     if ( !defined $rid || $rid eq '' ) {
-        my @all_keys = $self->table_keys($tableid);
+        my @all_keys = $self->keys_table($tableid);
         if (@all_keys) {
             if ( $is_custom_sort || $has_range ) {
                 my @records = $self->read_list( $tableid, \@all_keys );
@@ -3170,7 +3166,7 @@ sub read_lastid {
     }
 
     if ( !defined $rid || $rid eq '' ) {
-        my @all_keys = $self->table_keys($tableid);
+        my @all_keys = $self->keys_table($tableid);
         if (@all_keys) {
             if ( $is_custom_sort || $has_range ) {
                 my @records = $self->read_list( $tableid, \@all_keys );
@@ -3262,7 +3258,7 @@ sub read_randid {
     }
 
     if ( !defined $rid || $rid eq '' ) {
-        my @all_keys = $self->table_keys($tableid);
+        my @all_keys = $self->keys_table($tableid);
         if (@all_keys) {
             if ($has_range) {
                 my @records = $self->read_list( $tableid, \@all_keys );
@@ -3490,10 +3486,10 @@ sub read_search {
 }
 
 
-# my @records = $adb->field_fetch("tableid", $blokno, "fetch");
-# my ($count, @records) = $adb->field_fetch("tableid", $blokno, [ "fetch1", "fetch2" ], $offset, $limit);
+# my @records = $adb->fetch_field("tableid", $blokno, "fetch");
+# my ($count, @records) = $adb->fetch_field("tableid", $blokno, [ "fetch1", "fetch2" ], $offset, $limit);
 # ------------------------------------------------
-sub field_fetch {
+sub fetch_field {
 
     my ( $self, $tableid, $block, $fetch, @args ) = @_;
 
@@ -3720,9 +3716,9 @@ sub field_fetch {
 }
 
 # all keys of a blok from table - .fld index varsa ondan, yoksa tam tarama ile.
-# my @record_ids = $adb->field_keys("tablename", 2);
+# my @record_ids = $adb->keys_field("tablename", 2);
 # ------------------------------------------------
-sub field_keys {
+sub keys_field {
 
     my ( $self, $tableid, $field ) = @_;
 
@@ -3742,7 +3738,7 @@ sub field_keys {
     if ( ref($field) eq 'ARRAY' ) {
         my %multi_keys;
         for my $f (@$field) {
-            my @keys = $self->field_keys( $tableid, $f );
+            my @keys = $self->keys_field( $tableid, $f );
             $multi_keys{$f} = \@keys;
         }
         return \%multi_keys;
@@ -3783,10 +3779,10 @@ sub field_keys {
 }
 
 # Returns map of value -> ID list for a .fld block. If $keyid is passed, returns list for that key only.
-# my $results = $adb->field_keyvals(TABLENAME, FIELD);
-# my $results = $adb->field_keyvals(TABLENAME, FIELD, [KEY]);
+# my $results = $adb->scan_field(TABLENAME, FIELD);
+# my $results = $adb->scan_field(TABLENAME, FIELD, [KEY]);
 # ------------------------------------------------
-sub field_keyvals {
+sub scan_field {
 
     my ( $self, $tableid, $field, $keyid ) = @_;
 
@@ -3890,11 +3886,11 @@ sub field_keyvals {
 }
 
 # Counts matching records for field value(s) via .fld index in O(1) time.
-# my $res_ref = $adb->field_count($tableid, $block, [45, 68, 712, 1254]);
-# my $count   = $adb->field_count($tableid, $block, 45);
-# my $res_ref = $adb->field_count($tableid, $block); # all values in $block
+# my $res_ref = $adb->count_field($tableid, $block, [45, 68, 712, 1254]);
+# my $count   = $adb->count_field($tableid, $block, 45);
+# my $res_ref = $adb->count_field($tableid, $block); # all values in $block
 # ------------------------------------------------
-sub field_count {
+sub count_field {
 
     my ( $self, $tableid, $block, $fetch, @args ) = @_;
 
@@ -4066,12 +4062,12 @@ sub field_count {
 }
 
 # Performs comparative field search across database blocks.
-# my $field_obj = $adb->field_filter("table_name", { filter => { f1 => v1, f2 => [v2,v3] }, offset=>0, limit=>20 })
-# my $field_obj = $adb->field_filter("table_name", [field1, find1], [field2, find2] ...);
-# my $field_obj = $adb->field_filter("table_name", [field1, find1], $offset, $limit)
+# my $field_obj = $adb->filter_field("table_name", { filter => { f1 => v1, f2 => [v2,v3] }, offset=>0, limit=>20 })
+# my $field_obj = $adb->filter_field("table_name", [field1, find1], [field2, find2] ...);
+# my $field_obj = $adb->filter_field("table_name", [field1, find1], $offset, $limit)
 # $field_obj    = { count => $count, keys => \@keys }
 # ------------------------------------------------
-sub field_filter {
+sub filter_field {
 
     my ( $self, $tableid, @args ) = @_;
 
@@ -4424,7 +4420,7 @@ sub field_filter {
                 unless (@all_active) {
                     ( undef, @all_active ) = $self->index_get( $index_path, "keys" ) if -e $index_path;
                 }
-                @all_active = $self->table_keys($tableid) unless @all_active;
+                @all_active = $self->keys_table($tableid) unless @all_active;
                 @records = @all_active;
             }
         }
@@ -5039,9 +5035,9 @@ sub suggest_table {
 }
 
 # Calculates record count.
-# my $count = $adb->table_count($tableid);
+# my $count = $adb->count_table($tableid);
 # ------------------------------------------------
-sub table_count {
+sub count_table {
 
     my ( $self, $tableid ) = @_;
 
@@ -5082,7 +5078,7 @@ sub table_count {
             }
         }
 
-        my @record = $self->table_keys($tableid);
+        my @record = $self->keys_table($tableid);
         $count = scalar @record;
         my ($last) = sort { $b <=> $a } grep { defined $_ && $_ > 0 } @record;
         $last //= 0;
@@ -5160,7 +5156,7 @@ sub table_lastid {
 
     return $last_id unless -e $file_path;
 
-    my @all_keys = $self->table_keys($tableid);
+    my @all_keys = $self->keys_table($tableid);
     my @nums = sort { $b <=> $a } grep /^[0-9]+$/, @all_keys;
     $last_id  = $nums[0] // 0;
 
@@ -5191,9 +5187,9 @@ sub table_lastid {
     return $last_id;
 }
 
-# my @record_ids = $adb->table_keys($tableid);
+# my @record_ids = $adb->keys_table($tableid);
 # ------------------------------------------------
-sub table_keys {
+sub keys_table {
 
     my ( $self, $tableid, @args ) = @_;
 
@@ -6654,6 +6650,19 @@ sub auth_write {
     return 1;
 }
 
+# ============================================================================
+# BACKWARD-COMPATIBILITY ALIASES
+# ============================================================================
+sub modify_id     { shift->update_id(@_) }
+sub modify_list   { shift->update_list(@_) }
+sub field_fetch   { shift->fetch_field(@_) }
+sub field_count   { shift->count_field(@_) }
+sub field_filter  { shift->filter_field(@_) }
+sub field_keys    { shift->keys_field(@_) }
+sub field_keyvals { shift->scan_field(@_) }
+sub table_count   { shift->count_table(@_) }
+sub table_keys    { shift->keys_table(@_) }
+
 # Cache and buffer methods have been moved to AmberDB::Cache.
 # Transaction methods have been moved to AmberDB::Transact.
 
@@ -6698,17 +6707,17 @@ AmberDB - Complete, all-in-one embedded database platform built in Perl
   my @records = $adb->read_list("table_id", \@id_list);
 
   # Search for the string "New York" in field 2 using the match function.
-  my @records = $adb->field_fetch("table_id", 2, "New York");
+  my @records = $adb->fetch_field("table_id", 2, "New York");
   # or if the New York ID is 142
-  my @records = $adb->field_fetch("table_id", 2, 142);
+  my @records = $adb->fetch_field("table_id", 2, 142);
 
 
   # Full-text string search
   my @records = $adb->search_table("table_id", "search string");
 
-  # If `read_all`, `field_fetch`, and `search_table` take the `$limit` parameter, they will not read all records; they will read a specific range based on `offset` and `limit`, and return the number of records at the beginning.
+  # If `read_all`, `fetch_field`, and `search_table` take the `$limit` parameter, they will not read all records; they will read a specific range based on `offset` and `limit`, and return the number of records at the beginning.
   my ($count, @records) = $adb->read_all("table_id", $offset, $limit);
-  my ($count, @records) = $adb->field_fetch("table_id", $field_no, $match_value, $offset, $limit);
+  my ($count, @records) = $adb->fetch_field("table_id", $field_no, $match_value, $offset, $limit);
   my ($count, @records) = $adb->search_table("table_id", "search string", $offset, $limit);
 
   # Direct low-level table access
@@ -6742,7 +6751,7 @@ With C<AmberDB>, you do not need to install, configure, or connect a separate SQ
 
 =item * B<Cross-Table Search Without SQL JOINs & 1-to-N Repeat Blocks:> Schema C<rdbm> links treat foreign tables as native blocks across indexing and queries, and C<repeat_start> / C<repeat_ids> embed dynamic repeating child rows (e.g. order items) directly inside parent records without child tables.
 
-=item * B<ACID Transactions, Multilingual Search, Autocomplete & RAM-Disk:> Includes Strict Two-Phase Locking (Strict 2PL) with undo-journal crash recovery, built-in AJAX query suggestion (C<suggest_table> via unified C<.ajx>), columnar faceting (C<facet_menu>), 10-language locale processing (C<AmberDB::Locale>), TTL session/cache tiers, compressed backups (C<dump>/C<restore>), and transparent RAM-disk acceleration (C<tmpfs> / C<APFS> / C<ImDisk>).
+=item * B<ACID Transactions, Multilingual Search, Autocomplete & RAM-Disk:> Includes Strict Two-Phase Locking (Strict 2PL) with undo-journal crash recovery, built-in AJAX query suggestion (C<suggest_table> via unified C<.ajx>), columnar faceting (C<facet_menu>), 10-language locale processing (C<AmberDB::Locale>), TTL session/cache tiers, compressed backups (C<dump>/C<restore>), and transparent RAM-disk acceleration (C<tmpfs> / C<APFS>).
 
 =back
 
@@ -6822,23 +6831,39 @@ Schemas can be dynamically reconfigured in-memory at runtime without modifying d
 
 =head2 Expandable Records without SQL JOINs (Repeating Blocks)
 
-AmberDB supports hierarchical, JSON-like extensible records without the need for child tables or relational C<JOIN> queries. Multiple repeating child items (e.g., order lines, cart items, invoice lines) can be appended directly to the parent record. C<repeat_start> should indicate the block number where the last repeating record started. The AmberDB engine writes the first ID of each row from C<repeat_start> to the end, concatenated by commas, to the C<repeat_ids> block. You must ensure that this block number also appears in C<match_block>.
+AmberDB supports hierarchical, JSON-like extensible records without the need for child tables or relational C<JOIN> queries. Multiple repeating child items (e.g., order lines, cart items, invoice lines) can be appended directly to the parent record starting at C<repeat_start>. On every write, AmberDB can automatically synchronize three independent summary mechanisms:
+
+=over 4
+
+=item * C<repeat_ids> - Target block index where each child row's primary ID (C<$_-E<gt>[0]>) is joined with commas.
+
+=item * C<repeat_field> - Array pair or array of pairs (C<[target_blk, sub_idx]> or C<[[target_blk, sub_idx], ...]>) that extracts unique, sorted, comma-separated values from child sub-fields (e.g. vendor, author, category IDs). Add target blocks to C<match_block> for C<.fld> indexing.
+
+=item * C<repeat_search> - Array pair or array of pairs (C<[target_blk, sub_idx]> or C<[[target_blk, sub_idx], ...]>) that joins child text sub-fields with spaces and sanitizes them via C<get_words($joined, "write", $tableid)>. Add target blocks to C<search_block> for C<.src> full-text indexing.
+
+=back
 
   # Schema configuration for expanding order table
   {
-      name         => "Customer Orders",
-      record_index => 1,
-      match_block  => [1, 2, 4],    # Customer ID, Order Date, Products
-      repeat_ids   => 4,            # products field: item ids, separated by comma
-      repeat_start => 5,            # repeat block begin at block 5
-      blocks       => [
+      name          => "Customer Orders",
+      record_index  => 1,
+      match_block   => [1, 2, 4, 5],       # Customer ID, Date, Products, Vendors
+      search_block  => [6],                # Item search words
+      repeat_ids    => 4,                  # item primary IDs, comma-separated
+      repeat_field  => [ [5, 1] ],         # block 5 <- unique vendor IDs from repeat[1]
+      repeat_search => [ 6, 2 ],           # block 6 <- sanitized words from repeat[2]
+      repeat_start  => 7,                  # repeat block begins at block 7
+      blocks        => [
           { id => "id",          name => "Order ID",     type => "auto_id" },
           { id => "customer_id", name => "Customer ID",  type => "text" },
           { id => "order_date",  name => "Order Date",   type => "text" },
           { id => "total_price", name => "Total Amount", type => "num" },
           { id => "products",    name => "Products",     type => "text" },
+          { id => "vendors",     name => "Vendors",      type => "text" },
+          { id => "item_search", name => "Item Search",  type => "text" },
           # Repeating line items:
           { id => "item_id",     name => "Item ID",      type => "text" },
+          { id => "vendor_id",   name => "Vendor ID",    type => "text" },
           { id => "item_title",  name => "Product Title",type => "text" },
           { id => "item_qty",    name => "Quantity",     type => "num" },
           { id => "item_price",  name => "Unit Price",   type => "num" },
@@ -6901,9 +6926,9 @@ In addition to its schema-driven enterprise mode, AmberDB provides a lightweight
 
 =item * B<ACID Transactions:> Full multi-table transaction support with atomic rollback (restoring raw records in the C<.db> file).
 
-=item * B<Streaming Queries & Sorting:> Methods like C<read_all>, C<field_fetch>, and C<search_table> operate via direct sequential streaming scans with full support for pagination (C<offset>/C<limit>, with legacy C<start>), C<keys_only>, and in-memory sorting.
+=item * B<Streaming Queries & Sorting:> Methods like C<read_all>, C<fetch_field>, and C<search_table> operate via direct sequential streaming scans with full support for pagination (C<offset>/C<limit>, with legacy C<start>), C<keys_only>, and in-memory sorting.
 
-=item * B<Zero-Latency RAM-Disk Caching:> Simple mode instances can be initialized directly on RAM-disk mount points (Linux C</dev/shm>, macOS C</Volumes/AmberDB_RAM>, or Windows ImDisk C<R:>) to provide nanosecond-speed transient session and cache stores.
+=item * B<Zero-Latency RAM-Disk Caching:> Simple mode instances can be initialized directly on RAM-disk mount points (Linux C</dev/shm>, macOS C</Volumes/AmberDB_RAM>) to provide nanosecond-speed transient session and cache stores.
 
 =back
 
@@ -6922,7 +6947,7 @@ In addition to its schema-driven enterprise mode, AmberDB provides a lightweight
   my @sess = $adb->read_id('sessions', 'user@example.com');
 
   # 4. Search and filter without indexes
-  my ($count, @active) = $adb->field_fetch('sessions', 1, 'Active', 0, 10);
+  my ($count, @active) = $adb->fetch_field('sessions', 1, 'Active', 0, 10);
 
   # 5. Volatile in-memory simple store
   my $ram_db = AmberDB->new(
@@ -6933,11 +6958,11 @@ In addition to its schema-driven enterprise mode, AmberDB provides a lightweight
 
 =head1 RAM-DISK ACCELERATION
 
-AmberDB features a built-in, transparent physical RAM-disk acceleration engine (Linux C<tmpfs>, macOS C<APFS RAM-Disk> via C<hdiutil>, or Windows C<ImDisk>). It enables high-traffic tables and hot indexes to operate at pure volatile memory speeds while ensuring persistent durability on permanent disk.
+AmberDB features a built-in, transparent physical RAM-disk acceleration engine (Linux C<tmpfs>, macOS C<APFS RAM-Disk> via C<hdiutil>). It enables high-traffic tables and hot indexes to operate at pure volatile memory speeds while ensuring persistent durability on permanent disk.
 
 =head2 What is it?
 
-RAM-disk acceleration routes file I/O for database tables directly to an operating system in-memory RAM-disk filesystem (Windows ImDisk C<R:/amberdb_E<lt>keyE<gt>>, Linux tmpfs C</dev/shm/amberdb_E<lt>keyE<gt>>, or macOS APFS C</Volumes/amberdb_E<lt>keyE<gt>>). The C<key> is the first 12 hex characters of the SHA-256 of the canonical (absolute, symlink-resolved) C<dbase_dir> path, so two databases can never share a RAM-disk directory. The directory's identity (C<instance_id>, C<ramdisk_key>, C<ramdisk_path>) is recorded in C<config/connect.pl> and mirrored in C<.origin> on the RAM-disk: when the database directory is moved the existing RAM-disk is renamed to the new key without data loss, a copied directory gets its own fresh RAM-disk, and a RAM-disk owned by another instance is refused. Unlike key-value network caches (such as Redis or Memcached), it works directly at the filesystem block level using AmberDB's native file architecture without requiring external server processes, network daemons, or custom serialization protocols.
+RAM-disk acceleration routes file I/O for database tables directly to an operating system in-memory RAM-disk filesystem (Linux tmpfs C</dev/shm/amberdb_E<lt>keyE<gt>>, or macOS APFS C</Volumes/amberdb_E<lt>keyE<gt>>). The C<key> is the first 12 hex characters of the SHA-256 of the canonical (absolute, symlink-resolved) C<dbase_dir> path, so two databases can never share a RAM-disk directory. The directory's identity (C<instance_id>, C<ramdisk_key>, C<ramdisk_path>) is recorded in C<config/connect.pl> and mirrored in C<.origin> on the RAM-disk: when the database directory is moved the existing RAM-disk is renamed to the new key without data loss, a copied directory gets its own fresh RAM-disk, and a RAM-disk owned by another instance is refused. Unlike key-value network caches (such as Redis or Memcached), it works directly at the filesystem block level using AmberDB's native file architecture without requiring external server processes, network daemons, or custom serialization protocols.
 
 =head2 How It Works
 
@@ -6981,11 +7006,9 @@ AmberDB manages the RAM-disk layer entirely in the background. Developers do not
 
 =item * B<Standard CRUD Workflow:> Continue using standard AmberDB methods (C<read_id>, C<search_table>, C<insert_id>, C<modify_id>). The engine automatically reads from memory at microsecond speeds and dual-writes to permanent storage.
 
-=item * B<Windows & Linux Administration:> On Windows, use C<bin\setup_windows.bat> to mount or unmount the ImDisk RAM-disk. On Linux, C</dev/shm> is utilized automatically:
+=item * B<Linux & macOS Administration:> On Linux (C</dev/shm>) and macOS (C</Volumes>), RAM-disk acceleration is detected automatically; Windows falls back directly to local disk storage.
 
-  - Mount RAM-disk (Windows): bin\setup_windows.bat start 512M R:
-  - Status check (Windows):   bin\setup_windows.bat status
-  - Background Sync Daemon:   perl bin/amberdb_daemon.pl start
+  - Background Sync Daemon:   amberdb daemon start (or perl bin/amberdb_daemon.pl start)
 
 =back
 
@@ -6995,9 +7018,7 @@ AmberDB provides standalone command-line utilities in its C<bin/> directory for 
 
 =over 4
 
-=item * B<amberdb_cli.pl:> Management console and interactive query utility. Supports token-based session lifecycles, database dashboards, CRUD operations, dynamic schema mutations (C<table_attr>), CSV import/export, index rebuilding (C<reindex>), and storage migrations (C<update storage>). Run C<perl bin/amberdb_cli.pl> without arguments to view the active database dashboard, or see C<perldoc bin/amberdb_cli.pl>.
-
-=item * B<setup_windows.bat:> Windows ImDisk RAM-disk lifecycle manager (mount, unmount, permission configuration, status monitoring).
+=item * B<amberdb.pl (amberdb / amberdb.bat):> Management console and interactive query utility. Supports token-based session lifecycles, database dashboards, CRUD operations, dynamic schema mutations (C<table_attr>), CSV import/export, index rebuilding (C<reindex>), storage migrations (C<update storage>), and daemon control (C<amberdb daemon start|stop|status>). Run C<perl bin/amberdb.pl> without arguments to view the active database dashboard, or see C<perldoc bin/amberdb.pl>. C<bin/amberdb_cli.pl> is kept as a thin compatibility wrapper.
 
 =item * B<amberdb_daemon.pl:> Background journal flusher and write-behind synchronization worker for Tier 4 acceleration.
 
@@ -7230,40 +7251,44 @@ Reads multiple records matching provided ID list while preserving exact list ord
     # You've found the customer ID keys, now read them using read_list.
     my @customers = $adb->read_list("customers", [ keys %customer_ids ]);
 
-=head2 field_fetch($table_id, $block, $value, [\%options])
+=head2 fetch_field($table_id, $block, $value, [\%options])
+
+Alias: C<field_fetch> (kept for backward compatibility).
 
 Fetches records matching one or more block values using the C<.fld> match index (or sequential table scan fallback if unindexed). Supports multi-value queries, automatic deduplication, sorting, pagination, and C<keys_only>.
 
 B<IMPORTANT (Return Signature Convention):>
-When C<$limit> is passed and C<E<gt> 0> (paginated), C<field_fetch> returns C<($total_count, @records)> where the first scalar is the total matching count integer. When C<$limit> is omitted or C<0> (unpaginated), it returns C<@records> directly. Unpacking a paginated query into C<my @records> causes C<$records[0]> to be an integer scalar, which will crash if dereferenced as an array reference.
+When C<$limit> is passed and C<E<gt> 0> (paginated), C<fetch_field> returns C<($total_count, @records)> where the first scalar is the total matching count integer. When C<$limit> is omitted or C<0> (unpaginated), it returns C<@records> directly. Unpacking a paginated query into C<my @records> causes C<$records[0]> to be an integer scalar, which will crash if dereferenced as an array reference.
 
     # 1. Unpaginated (returns array of record arrayrefs directly)
-    my @records    = $adb->field_fetch("products", 1, "5");
-    my @sorted_asc = $adb->field_fetch("products", 1, "5", { sort => -10 });
+    my @records    = $adb->fetch_field("products", 1, "5");
+    my @sorted_asc = $adb->fetch_field("products", 1, "5", { sort => -10 });
 
     # 2. Paginated (first element is total matching count integer)
-    my ($total_count, @records) = $adb->field_fetch(
+    my ($total_count, @records) = $adb->fetch_field(
         "products", 1, "5",
         { offset => 0, limit => 20, sort => -10 }
     );
 
     # Multi-value matching (comma string, semicolon, or ARRAY ref)
-    my @records = $adb->field_fetch("products", 1, ["5", "8"]);
-    my @records = $adb->field_fetch("products", 1, "5, 8");
+    my @records = $adb->fetch_field("products", 1, ["5", "8"]);
+    my @records = $adb->fetch_field("products", 1, "5, 8");
 
     # Return only record IDs: keys_only flag
-    my @all_ids             = $adb->field_fetch("products", 1, "5", { keys_only => 1 });
-    my ($total_count, @ids) = $adb->field_fetch("products", 1, "5", { offset => 0, limit => 20, keys_only => 1 });
+    my @all_ids             = $adb->fetch_field("products", 1, "5", { keys_only => 1 });
+    my ($total_count, @ids) = $adb->fetch_field("products", 1, "5", { offset => 0, limit => 20, keys_only => 1 });
 
     # Tiered Junk query mode
-    my @active = $adb->field_fetch("products", 1, "5", { jnktype => 'A' }); # Only Active records
+    my @active = $adb->fetch_field("products", 1, "5", { jnktype => 'A' }); # Only Active records
 
     # Numerical / chronological range filtering on an auxiliary block:
-    my @range_prods = $adb->field_fetch("products", 2, "Smartphones", { range => { block => "price", min => 1000, max => 1500 } });
+    my @range_prods = $adb->fetch_field("products", 2, "Smartphones", { range => { block => "price", min => 1000, max => 1500 } });
 
-C<field_fetch> uses the C<match_block> definition in the schema and accesses inverted match index files (C<.fld>), providing $O(1)$ average-time lookup per indexed key (total retrieval cost scales with the number of requested values and matching record IDs). If C<match_block> is not defined or if running in simple mode, C<field_fetch> falls back to a sequential table scan.
+C<fetch_field> uses the C<match_block> definition in the schema and accesses inverted match index files (C<.fld>), providing $O(1)$ average-time lookup per indexed key (total retrieval cost scales with the number of requested values and matching record IDs). If C<match_block> is not defined or if running in simple mode, C<fetch_field> falls back to a sequential table scan.
 
-=head2 field_count($table_id, $block, [$value], [\%options])
+=head2 count_field($table_id, $block, [$value], [\%options])
+
+Alias: C<field_count> (kept for backward compatibility).
 
 Quickly counts the number of matching records (keys) for one or more field values in a given block using the inverted exact match index file (C<.fld>) in $O(1)$ time per value (calculated directly as C<bytes::length($raw) / 8> without allocating memory or unpacking IDs).
 
@@ -7285,20 +7310,20 @@ B<Return values:>
 
 When passed an ARRAY reference or comma-separated values, returns a HASH reference (or HASH in list context) mapping each value to its record count:
 
-    my $counts = $adb->field_count("catalog_product", 2, [45, 68, 712, 1254]);
+    my $counts = $adb->count_field("catalog_product", 2, [45, 68, 712, 1254]);
     # { 45 => 1452, 68 => 21, 712 => 85, 1254 => 421 }
 
-    my $counts = $adb->field_count("catalog_product", "firm", [45, 68]);
+    my $counts = $adb->count_field("catalog_product", "firm", [45, 68]);
     # { 45 => 1452, 68 => 21 }
 
 When passed a single scalar value, returns the record count as an integer:
 
-    my $count = $adb->field_count("catalog_product", 2, 45);
+    my $count = $adb->count_field("catalog_product", 2, 45);
     # 1452
 
 When C<$value> is omitted, counts all values indexed for that block:
 
-    my $all_counts = $adb->field_count("catalog_product", 2);
+    my $all_counts = $adb->count_field("catalog_product", 2);
     # { 45 => 1452, 68 => 21, 712 => 85, ... }
 
 =head2 search_table($table_id, $query, [\%options])
@@ -7339,11 +7364,13 @@ Returns instant autocomplete and next-word query suggestions from the unified C<
     my @next_words  = $adb->suggest_table("catalog_books", "george ");
     my @chained     = $adb->suggest_table("catalog_books", "george orwell a", { limit => 5 });
 
-=head2 field_filter($table_id, \%filter_options)
+=head2 filter_field($table_id, \%filter_options)
+
+Alias: C<field_filter> (kept for backward compatibility).
 
 Performs multi-block filtered queries (AND / OR) with support for multi-value filters, tier mode selection (C<jnktype>), numerical/chronological range filtering (C<range>), sorting, and pagination:
 
-    my $res = $adb->field_filter("catalog_product", {
+    my $res = $adb->filter_field("catalog_product", {
         type    => "and",
         filter  => { 1 => "5", 6 => ["12", "14"] },
         range   => { block => "price", min => 1000, max => 2500 },
@@ -7373,17 +7400,21 @@ Checks whether the physical database table or index file exists on disk. C<$ext>
     my $has_table = $adb->exist_table("catalog_product");
     my $has_index = $adb->exist_table("catalog_product", "inx");
 
-=head2 table_count($table_id)
+=head2 count_table($table_id)
+
+Alias: C<table_count> (kept for backward compatibility).
 
 Returns the total number of records in the specified table. Reads from the primary C<.inx> index if enabled, or scans the main table:
 
-    my $total_records = $adb->table_count("catalog_product");
+    my $total_records = $adb->count_table("catalog_product");
 
-=head2 table_keys($table_id)
+=head2 keys_table($table_id)
+
+Alias: C<table_keys> (kept for backward compatibility).
 
 Returns an array of all record IDs present in the table (retrieved from memory cache, C<.inx> index, or sequential table scan):
 
-    my @all_ids = $adb->table_keys("catalog_product");
+    my @all_ids = $adb->keys_table("catalog_product");
 
 =head2 table_lastid($table_id)
 

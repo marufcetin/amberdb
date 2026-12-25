@@ -201,7 +201,7 @@ $adb->delete_list("member_users", @silinecekler);
 | **Create** | `insert_id` | $O(1)$ | `insert_list` | $O(N)$ | Otomatik 64-bit ID uretimi ve indeksleme |
 | **Read** | `read_id` | $O(1)$ | `read_list` | $O(K)$ | 0. indiste gercek ID garantisi |
 | **Exist** | `exist_id` | $O(1)$ | `exist_list` | $O(K)$ | Deserilestirme yapmadan ultra hizli varlik denetimi |
-| **Read All** | `read_all` | $O(1)^*$ | `table_keys` | $O(1)^*$ | Paketli binary indeks dilimleme ($^*$limitli sayfalama) |
+| **Read All** | `read_all` | $O(1)^*$ | `keys_table` | $O(1)^*$ | Paketli binary indeks dilimleme ($^*$limitli sayfalama) |
 | **Update** | `modify_id` | $O(1)$ | `modify_list` | $O(N)$ | Eski indekslerin temizlenmesi ve esitleme |
 | **Delete** | `delete_id` | $O(1)$ | `delete_list` | $O(N)$ | Sert silme veya `keep_deleted` cop kutusu |
 

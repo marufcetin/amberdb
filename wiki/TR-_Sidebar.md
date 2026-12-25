@@ -64,8 +64,8 @@
 - [exist_id](TR-Method-exist_id)
 - [exist_list](TR-Method-exist_list)
 - [exist_table](TR-Method-exist_table)
-- [table_count](TR-Method-table_count)
-- [table_keys](TR-Method-table_keys)
+- [count_table](TR-Method-table_count)
+- [keys_table](TR-Method-table_keys)
 - [table_lastid](TR-Method-table_lastid)
 - [table_attr](TR-Method-table_attr)
 - [table_create](TR-Method-table_create)
@@ -73,9 +73,9 @@
 ---
 
 ### Arama, Sorgu ve Facet
-- [field_fetch](TR-Method-field_fetch)
-- [field_count](TR-Method-field_count)
-- [field_filter](TR-Method-field_filter)
+- [fetch_field](TR-Method-field_fetch)
+- [count_field](TR-Method-field_count)
+- [filter_field](TR-Method-field_filter)
 - [search_table](TR-Method-search_table)
 - [suggest_table](TR-Method-suggest_table)
 - [facet_menu](TR-Method-facet_menu)

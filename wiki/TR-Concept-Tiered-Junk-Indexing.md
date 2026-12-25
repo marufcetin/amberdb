@@ -99,6 +99,6 @@ my ($toplam_sayi, @arsiv_sonuclari) = $adb->search_table(
 ## 5. Iliskili Maddeler ve Bakiniz
 
 - [Metot: search_table](TR-Method-search_table)
-- [Metot: field_fetch](TR-Method-field_fetch)
+- [Metot: fetch_field](TR-Method-field_fetch)
 - [Bayrak: use_junk](TR-Flag-use_junk)
 - [Bayrak: jnktype](TR-Flag-jnktype)

@@ -133,7 +133,7 @@ print "$item->{title}: \$$item->{price}\n";
 
 ### 3. Search, Filter, Sort, and Paginate
 
-> **Important:** In `read_all`, `field_fetch`, and `search_table`, passing `limit > 0` returns `($total_count, @records)` where the first item is the total match count. Without `limit` (or `limit => 0`), `@records` is returned directly. `field_filter` always returns a hashref `{ count => $total, ids => \@ids }`.
+> **Important:** In `read_all`, `fetch_field`, and `search_table`, passing `limit > 0` returns `($total_count, @records)` where the first item is the total match count. Without `limit` (or `limit => 0`), `@records` is returned directly. `filter_field` always returns a hashref `{ count => $total, ids => \@ids }`.
 
 ```perl
 # Full-text search (accent-insensitive & locale-aware)
@@ -144,7 +144,7 @@ my ($total, @hits) = $adb->search_table( "products", "wireless headphone", {
 print "Matched: $total\n";
 
 # Multi-field filtering, price range, and sorting
-my $res = $adb->field_filter( "products", {
+my $res = $adb->filter_field( "products", {
     type   => "and",
     filter => {
         category => "Electronics",

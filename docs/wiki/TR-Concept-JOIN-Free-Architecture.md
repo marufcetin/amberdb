@@ -42,7 +42,7 @@ AmberDB JOIN-Free Kayit Modeli:
 ## 2. Temel Mimari Avantajlar
 
 1. **Sorgu Aninda Sifir JOIN Maliyeti:** Tekil kayit cekme (`read_id`) veya toplu okuma (`read_list`), onlarca disk aramasi (seek) yerine tek bir $O(1)$ erisimiyle nesneyi eksiksiz yukler.
-2. **Onceden Hesaplanmis Ters Indeksler:** Urun kaydina `"5,12"` kategori kimlikleri yazildiginda, motor urunun ID'sini hem 5 hem de 12 numarali kategorinin ters indeks dosyasina (`.fld`, `"2:$id"` anahtariyla) ekler. 5. kategorideki urunler `field_fetch` ile sorgulandiginda $O(1)$ surede eslesen tum ID'ler aninda doner.
+2. **Onceden Hesaplanmis Ters Indeksler:** Urun kaydina `"5,12"` kategori kimlikleri yazildiginda, motor urunun ID'sini hem 5 hem de 12 numarali kategorinin ters indeks dosyasina (`.fld`, `"2:$id"` anahtariyla) ekler. 5. kategorideki urunler `fetch_field` ile sorgulandiginda $O(1)$ surede eslesen tum ID'ler aninda doner.
 3. **Kilit Zincirlerinin Engellenmesi:** Bir kayit yazilirken yalnizca hedef tablo veya kayit kilitlenir; ara baglanti tablolarina dogru kilit yayilmasi (lock escalation) olusmaz.
 4. **JSON ve REST API Uyumu:** Kayitlar harici bir ORM katmanina gerek kalmadan dogrudan JSON ve API formatlarina birebir eslenir.
 
@@ -58,7 +58,7 @@ $adb->insert_id("catalog_product", @urun);
 
 # Semadaki match_block => [2 ] ayari sayesinde 3 kategori de otomatik indekslenir.
 # 25 numarali kategorideki urunler aninda taranir:
-my @liste = $adb->field_fetch("catalog_product", 2, "25");
+my @liste = $adb->fetch_field("catalog_product", 2, "25");
 ```
 
 ### Tablolar Arasi Iliski Kurma (`read_list` ile)
@@ -79,6 +79,6 @@ my @musteriler = $adb->read_list("customers", [keys %musteri_idleri ]);
 
 - [Kavram: Kayit Anatomisi](TR-Concept-Record-Anatomy)
 - [Kavram: Paketli Binary Indeks](TR-Concept-8-Byte-Packed-Binary-Index)
-- [Metot: field_fetch](TR-Method-field_fetch)
+- [Metot: fetch_field](TR-Method-field_fetch)
 - [Metot: read_list](TR-Method-read_list)
 - [Dosya: .fld (Ters Indeks)](TR-File-fld)

@@ -40,7 +40,7 @@ Auto-Increment ID Allocation Pipeline
 
 ## 2. Multi-Process Concurrency & Zero Collisions
 
-When multiple independent processes (Starman workers, Forked workers, Plack pipelines) execute `insert_id` or `insert_list` simultaneously:
+When multiple independent processes (Misk::Server workers, Forked workers) execute `insert_id` or `insert_list` simultaneously:
 
 1. AmberDB acquires an exclusive kernel-level POSIX `flock` on the table's `.inx` file.
 2. The current highest ID is retrieved from the binary header, incremented, and saved atomically.
@@ -73,7 +73,7 @@ my $last_id = $adb->table_lastid("products");
 print "Last Generated ID: $last_id\n";
 
 # Retrieve total active record count ($O(1) header read)
-my $count = $adb->table_count("products");
+my $count = $adb->count_table("products");
 print "Total Active Records: $count\n";
 ```
 
@@ -92,5 +92,5 @@ If your dataset utilizes pre-existing external identifiers (e.g. from an externa
 - [Concept: 8-Byte Packed Binary Index](Concept-8-Byte-Packed-Binary-Index)
 - [Method: insert_id](Method-insert_id)
 - [Method: table_lastid](Method-table_lastid)
-- [Method: table_count](Method-table_count)
+- [Method: count_table](Method-table_count)
 - [Flag: auto_id](Flag-auto_id)

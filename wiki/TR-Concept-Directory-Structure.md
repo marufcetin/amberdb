@@ -35,7 +35,7 @@ Standart AmberDB Dizin Agaci (dbstore/)
  │   └── 2026/
  │       ├── 2026-09-01.csv       ← Gunluk surekli denetim akisi (Pillar 1)
  │       └── full_backup.amberdb  ← Sikistirilmis yedek arşivi (Pillar 2)
- ├── ramdisk/                     ← RAM-Disk Paylasimli Bellek (Linux tmpfs / macOS APFS / Windows ImDisk)
+ ├── ramdisk/                     ← RAM-Disk Paylasimli Bellek (Linux tmpfs / macOS APFS)
  ├── buffer/                      ← Disk Staging Tampon Gecici Dosyalari (.tmp)
  └── journal/                     ← Aktif Islem Geri Alma Gunlukleri (txn_*)
 ```
@@ -49,7 +49,7 @@ Standart AmberDB Dizin Agaci (dbstore/)
 | **`schema/`** | Kalici | Tablo (`.table`) ve veritabani grup (`.dbase`) semalarinin bulundugu tanim klasorudur. |
 | **`tables/`** | Kalici | Master veriler (`.db`, `.del`, `.aut`, `.cnt`, `.unq`) ve yeniden uretilebilir tum indekslerin (`.inx`, `.fld`, `.src`, `.fac`, `.slg`) saklandigi ana veri deposudur. `table_dir` ile ozellestirilebilir. |
 | **`backup/`** | Kalici / Arsiv | Yil bazli alt klasorlerde (`backup/YYYY/`) gunluk append-only CSV WAL gunlukleri ve `.amberdb` yedek dosyalarini barindirir. |
-| **`ramdisk/`** | Paylasimli Bellek | RAM-disk (Linux `tmpfs`, macOS `APFS RAM-Disk`, Windows `ImDisk`) mount noktasidir. Tablo bellek kopyalari (`.db`, `.inx`) ve 3. katman ucucu tablolar burada calisir. |
+| **`ramdisk/`** | Paylasimli Bellek | RAM-disk (Linux `tmpfs`, macOS `APFS RAM-Disk`) mount noktasidir. Tablo bellek kopyalari (`.db`, `.inx`) ve 3. katman ucucu tablolar burada calisir. |
 | **`buffer/`** | Gecici (Staging)| `buffer_write` modunda acilan gecici staging tampon dosyalarini (`.tmp`) barindirir. |
 | **`journal/`** | Gecici (ACID) | Aktif ACID islemlerine ait gecici geri alma gunluklerini (`txn_*`) barindirir. Islem bitince temizlenir. |
 

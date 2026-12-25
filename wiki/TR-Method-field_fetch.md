@@ -1,4 +1,4 @@
-# Metot: field_fetch()
+# Metot: fetch_field()
 
 [Turkce Dokumantasyon](TR-Method-field_fetch) | [English Documentation](Method-field_fetch)
 
@@ -10,7 +10,7 @@
 
 ## 1. Tanim ve Genel Bakis
 
-`field_fetch()`, ters alan indeksini (`.fld`) kullanarak belirtilen bloktaki belirli bir degere sahip kayitlari getirir. Coklu deger eslemeyi, otomatik ID tekillestirmeyi, siralamayi, sayfalamayi ve `keys_only` boru hatlarini destekler. Semada `match_block` tanimli degilse otomatik olarak ardil tablo taramasina duser.
+`fetch_field()`, ters alan indeksini (`.fld`) kullanarak belirtilen bloktaki belirli bir degere sahip kayitlari getirir. Coklu deger eslemeyi, otomatik ID tekillestirmeyi, siralamayi, sayfalamayi ve `keys_only` boru hatlarini destekler. Semada `match_block` tanimli degilse otomatik olarak ardil tablo taramasina duser.
 
 ---
 
@@ -18,10 +18,10 @@
 
 ```perl
 # 1. Sayfalamasiz
-my @kayitlar = $adb->field_fetch($tablo_adi, $blok, $deger, [\%secenekler]);
+my @kayitlar = $adb->fetch_field($tablo_adi, $blok, $deger, [\%secenekler]);
 
 # 2. Sayfalamali (limit > 0 iken)
-my ($toplam_sayi, @kayitlar) = $adb->field_fetch($tablo_adi, $blok, $deger, \%secenekler);
+my ($toplam_sayi, @kayitlar) = $adb->fetch_field($tablo_adi, $blok, $deger, \%secenekler);
 ```
 
 ---
@@ -54,21 +54,21 @@ my ($toplam_sayi, @kayitlar) = $adb->field_fetch($tablo_adi, $blok, $deger, \%se
 
 ```perl
 # 1. 1. Blokta Kategori = 5 olan tum urunleri getirme
-my @kategori_5_urunler = $adb->field_fetch("catalog_product", 1, "5");
+my @kategori_5_urunler = $adb->fetch_field("catalog_product", 1, "5");
 
 # 2. Coklu deger sorgusu ile sayfalamali ve sirali cekme
-my ($toplam, @sayfa) = $adb->field_fetch(
+my ($toplam, @sayfa) = $adb->fetch_field(
     "catalog_product", 1, [ "5", "8" ],
     { offset => 0, limit => 20, sort => -3 } # Fiyata (3. Blok) gore artan sirala
 );
 
 # 3. Hizli keys_only ile salt-ID cekme
-my ($sayi, @eslesen_ideler) = $adb->field_fetch("catalog_product", 1, "5", { offset => 0, limit => 50, keys_only => 1 });
-my @tum_ideler              = $adb->field_fetch("catalog_product", 1, "5", { keys_only => 1 });
+my ($sayi, @eslesen_ideler) = $adb->fetch_field("catalog_product", 1, "5", { offset => 0, limit => 50, keys_only => 1 });
+my @tum_ideler              = $adb->fetch_field("catalog_product", 1, "5", { keys_only => 1 });
 
 # 4. Asil bloktan ayri bir blokta sayisal / kronolojik aralik filtresi (range)
 # Kategori = 5 ve Fiyati (price blogu) 1000 - 2000 arasinda olanlar:
-my @araliktaki_kategori = $adb->field_fetch(
+my @araliktaki_kategori = $adb->fetch_field(
     "catalog_product", 1, "5",
     { range => { block => "price", min => 1000, max => 2000 } }
 );
@@ -78,6 +78,6 @@ my @araliktaki_kategori = $adb->field_fetch(
 
 ## 6. Iliskili Maddeler ve Bakiniz
 
-- [Metot: field_filter](TR-Method-field_filter)
+- [Metot: filter_field](TR-Method-field_filter)
 - [Metot: search_table](TR-Method-search_table)
 - [Dosya: .fld (Ters Indeks)](TR-File-fld)

@@ -36,7 +36,9 @@ Global bayraklar tum veritabani oturumunu etkilerken, tablo sema bayraklari **ta
 | **`sort_block`** | `ARRAY-ref`| `[]` | Tablo icin on-siralanmis binary indekslerin (`.inx` icinde `s:`) olusturulacagi blok numaralari listesi (orn: `[ 3, 1 ]`). |
 | **`slug_block`** | `ARRAY-ref`| `[]` | Cift yonlu SEO URL haritasinin (`.slg`) cikarilacagi bloklar dizisi (orn: `[1, 4, 2]` $\rightarrow$ `1/4/2`). |
 | **`repeat_start`**| `integer` | `undef`| Dinamik genisleyen tekrarlayan alt satirlarin (siparis kalemleri) basladigi blok indeksi. |
-| **`repeat_ids`** | `integer` | `undef`| Tekrarlayan alt satirlardaki ID'lerin otomatik birlestirilip yazilacagi hedef blok. |
+| **`repeat_ids`** | `integer` | `undef`| Tekrarlayan alt satirlardaki birincil ID'lerin (`$_->[0]`) virgulle birlestirilip yazilacagi hedef blok. |
+| **`repeat_field`**| `ARRAY-ref`| `undef`| Alt alanlari (`[hedef_blok, alt_indeks]` veya `[ [hedef_blok, alt_indeks], ... ]`) tekil, sirali ve virgullu olarak hedef bloklara yazar. |
+| **`repeat_search`**| `ARRAY-ref`| `undef`| Alt metin alanlarini (`[hedef_blok, alt_indeks]` veya `[ [hedef_blok, alt_indeks], ... ]`) `get_words()` ile sanitize edip sirali olarak hedef bloklara yazar. |
 
 ---
 

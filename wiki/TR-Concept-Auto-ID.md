@@ -40,7 +40,7 @@ Otomatik ID Tahsis Mimarisi
 
 ## 2. Coklu Surec (Multi-Process) Atomiklik Garantisi
 
-Birden fazla bagimsiz web veya worker sureci (Starman, Fork, Apache worker'lari) ayni anda `insert_id` veya `insert_list` cagirdiginda:
+Birden fazla bagimsiz web veya worker sureci (Misk::Server) ayni anda `insert_id` veya `insert_list` cagirdiginda:
 
 1. AmberDB, ilgili tablonun `.inx` dosyasina isletim sistemi seviyesinde ozel bir **`flock` yazma kilidi** alir.
 2. Basliktaki en son ID okunur, 1 arttirilir ve aninda kaydedilir.
@@ -73,7 +73,7 @@ my $son_id = $adb->table_lastid("products");
 print "En Son ID: $son_id\n";
 
 # Tablodaki toplam aktif kayit sayisi ($O(1) inx baslik okumasi)
-my $toplam_kayit = $adb->table_count("products");
+my $toplam_kayit = $adb->count_table("products");
 print "Toplam Aktif Urun: $toplam_kayit\n";
 ```
 
@@ -92,5 +92,5 @@ Eger harici bir sistemden gelen mevcut bir ID'yi kullanmak isterseniz:
 - [Kavram: 8-Byte Paketli Binary Indeks](TR-Concept-8-Byte-Packed-Binary-Index)
 - [Metot: insert_id](TR-Method-insert_id)
 - [Metot: table_lastid](TR-Method-table_lastid)
-- [Metot: table_count](TR-Method-table_count)
+- [Metot: count_table](TR-Method-table_count)
 - [Bayrak: auto_id](TR-Flag-auto_id)

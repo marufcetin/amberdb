@@ -10,7 +10,7 @@ use File::Spec ();
 use Fcntl qw(:flock);
 use AmberDB::Base::OS;
 
-our $VERSION = '5.26.7';
+our $VERSION = '5.26.8';
 my $CREATED  = '2026-08-11';
 
 our %RAMDISK_TIERS = (
@@ -51,9 +51,8 @@ our %RAMDISK_TIERS = (
 );
 
 our %RM_DIR = (
-	windows => "R:",
-	linux   => "/dev/shm",
-	macos   => "/Volumes",
+	linux => "/dev/shm",
+	macos => "/Volumes",
 );
 
 sub normalize_ramdisk_tier {
@@ -65,11 +64,11 @@ sub normalize_ramdisk_tier {
 }
 
 # ============================================================================
-# AmberDB Native .db and .inx RAM-Disk (Linux tmpfs / macOS APFS / Windows ImDisk) Engine
+# AmberDB Native .db and .inx RAM-Disk (Linux tmpfs / macOS APFS) Engine
 # Purely dedicated to physical RAM-Disk file-based acceleration
 # ============================================================================
 
-# Resolves root directory for ramdisk storage (typically mounted as tmpfs / APFS / ImDisk)
+# Resolves root directory for ramdisk storage (typically mounted as tmpfs / APFS)
 sub ramdisk_dir {
     my ($self) = @_;
     return "" unless $self->ramdisk_is_mounted();
@@ -335,14 +334,14 @@ sub ramdisk_setup {
     my $dbase_dir = $self->path('dbase_dir') || ".";
     my $os        = AmberDB::Base::OS::os_platform();
     my $bin_dir   = "$dbase_dir/../bin";
-    my $helper_pl = "$bin_dir/amberdb_cli.pl";
+    my $helper_pl = "$bin_dir/amberdb.pl";
     my $disk_size = $self->config('ramdisk_size') // '512M';
     my $sys       = {
         os           => $os,
         script_pl    => $helper_pl,
-        script_bat   => "$bin_dir/setup_windows.bat",
+        script_bat   => undef,
         instructions => $os eq 'windows'
-          ? "Run as Administrator: bin\\setup_windows.bat start $disk_size"
+          ? "RAM-disk acceleration is supported on Linux (/dev/shm) and macOS (/Volumes); Windows falls back to local disk"
           : "Linux (/dev/shm) and macOS (/Volumes) use in-memory RAM storage automatically",
     };
 
@@ -389,12 +388,7 @@ sub ramdisk_setup {
         my $_path_is_ram = sub {
             my ($p) = @_;
             return 0 unless defined $p && length $p;
-            if ( $os eq 'windows' ) {
-                my $chk = $p;
-                $chk .= '/' if $chk =~ /^[a-zA-Z]:$/;
-                return ( $p =~ /^[rR]:/i || $p =~ m{^/[rR]/}i ) && -d $chk;
-            }
-            elsif ( $os eq 'linux' ) {
+            if ( $os eq 'linux' ) {
                 return ( $p =~ m{^/dev/shm(?:/|$)} ) && -d $p;
             }
             elsif ( $os eq 'macos' ) {
@@ -430,8 +424,7 @@ sub ramdisk_setup {
 
         if ($is_mounted) {
             $ramdisk_dir =~ s{[\\/]+$}{};
-            $mount_desc  = ( $os eq 'windows' ) ? "ImDisk RAM-Disk on R: (Windows)"
-                         : ( $os eq 'macos' )   ? "APFS RAM-Disk on $rm_base (macOS)"
+            $mount_desc  = ( $os eq 'macos' ) ? "APFS RAM-Disk on $rm_base (macOS)"
                          : "tmpfs mountpoint on $rm_base (Linux)";
         }
         else {
@@ -1371,7 +1364,7 @@ AmberDB::Base::Ramdisk - Transparent Physical RAM-Disk Acceleration Engine for A
 
 =head1 DESCRIPTION
 
-C<AmberDB::Base::Ramdisk> provides transparent physical RAM-disk acceleration for AmberDB tables and indexes. It orchestrates filesystem-level memory mirroring (Linux C<tmpfs>, macOS C<APFS RAM-Disk> via C<hdiutil>, or Windows C<ImDisk>) without requiring manual cache management.
+C<AmberDB::Base::Ramdisk> provides transparent physical RAM-disk acceleration for AmberDB tables and indexes. It orchestrates filesystem-level memory mirroring (Linux C<tmpfs>, macOS C<APFS RAM-Disk> via C<hdiutil>) without requiring manual cache management.
 
 All RAM-disk operations run automatically in the background and are controlled via the C<use_ramdisk> option using integer levels or canonical names:
 

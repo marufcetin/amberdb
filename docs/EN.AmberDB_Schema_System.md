@@ -88,7 +88,7 @@ Every record in a standard AmberDB table is stored as an array whose **0-based i
 | **`ascii`** | - | Transliterates accented and Unicode text to clean 7-bit ASCII via `to_ascii()`. Empty/undef values normalize to `""`. |
 | **`date`** | `datetime`, `date_short`, `date_long` | Date or timestamp string. When `valid => "auto_date"` is set and the value is empty, defaults to today's `YYYY-MM-DD`. |
 | **`array`** | `list` | Preserves `ARRAY` refs; wraps other refs into `[$val]`; splits non-empty comma/pipe strings (`[,|]`) into an `ARRAY` ref; empty/undef becomes `[]`. |
-| **`repeat`** | `repeats`, `loop` | Repeating 1-to-N child rows starting at `repeat_start` (with optional child ID extraction via `repeat_ids`). |
+| **`repeat`** | `repeats`, `loop` | Repeating 1-to-N child rows starting at `repeat_start` (with optional `repeat_ids`, `repeat_field`, and `repeat_search` projections). |
 | **`hash`** | `dict`, `json` | Preserves `HASH` refs; non-hash or undefined values normalize to `{}`. |
 | **`binary`** | `base64` | Raw octet buffer or Base64 payload (`undef` becomes `""`). |
 
@@ -104,7 +104,7 @@ Every record in a standard AmberDB table is stored as an array whose **0-based i
 | Directive | Target File | Purpose |
 | :--- | :--- | :--- |
 | `record_index => 1` | `.inx` | Maintains `keys`, `count`, and `lastid` (plus `A:`/`B:` streams when `use_junk => 1`). |
-| `match_block => [...]` | `.fld`, `.unq` | Exact-match inverted index for `field_fetch` and `filter` queries. |
+| `match_block => [...]` | `.fld`, `.unq` | Exact-match inverted index for `fetch_field` and `filter` queries. |
 | `search_block => [...]` | `.src` | Full-text inverted word index. Accepts `[ $blk ]` or `[ $blk, $rdbm_table, $disp_blk ]` to index foreign display names. |
 | `facet_block => [...]` | `.fac` | Columnar forward/faceted filtering index. Works with `use_facet => 1` and optional `facet_rules`. |
 | `sort_block => [...]` | `.inx` | Pre-sorted binary key lists (`$blk:keys`) and sorted distinct values (`$blk:vals`) for fast `sort` and `range_slice`. Supports `{ blk => 3, type => 'num' }`. |

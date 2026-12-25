@@ -6,7 +6,7 @@ use Carp qw(croak cluck);
 use Encode;         # Encoding management if needed
 use Time::Local;    # Core module for time operations
 
-our $VERSION = '5.26.7';
+our $VERSION = '5.26.8';
 my  $CREATED = '2002-01-04';
 
 # Default English Month Names

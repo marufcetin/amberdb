@@ -10,16 +10,16 @@
 
 ## 1. Definition and Overview
 
-**RAM-Disk Shared Memory Acceleration** is AmberDB's architecture for achieving sub-microsecond in-memory table read/write latencies by mounting an OS-level shared memory filesystem (Windows ImDisk `R:/amberdb_$dbname`, Linux tmpfs `/dev/shm/amberdb_$dbname`, or macOS APFS `/Volumes/amberdb_$dbname`).
+**RAM-Disk Shared Memory Acceleration** is AmberDB's architecture for achieving sub-microsecond in-memory table read/write latencies by mounting an OS-level shared memory filesystem (Linux tmpfs `/dev/shm/amberdb_$dbname`, or macOS APFS `/Volumes/amberdb_$dbname`).
 
-Because AmberDB uses raw Berkeley DB (`DB_File`) hash files, caching is not restricted to a single Perl worker process. All parallel worker processes (e.g. Plack/Starman/Apache mod_perl workers) access the same shared memory mapped table files concurrently using kernel-managed page caching and non-blocking shared OS `flock` locks.
+Because AmberDB uses raw Berkeley DB (`DB_File`) hash files, caching is not restricted to a single Perl worker process. All parallel worker processes (e.g., Misk::Server workers) access the same shared memory mapped table files concurrently using kernel-managed page caching and non-blocking shared OS `flock` locks.
 
 ```text
 RAM-Disk Multi-Process Shared Memory Architecture
   
  Perl Worker Process 1       Perl Worker Process 2       Perl Worker Process N     
                                                                         
-             Shared RAM-Disk Filesystem (/dev/shm, ImDisk R:, or /Volumes)
+             Shared RAM-Disk Filesystem (/dev/shm, or /Volumes)
              $ramdisk_dir/table/catalog_category.db & .inx (In-Memory Hash)
                                       
                                        Automatic Transparent Sync (use_ramdisk)
@@ -84,7 +84,7 @@ $adb->modify_id("catalog_category", 12, @updated_category);
 ```
 
 ### RAM-Disk Administration & Tools
-- **Windows (ImDisk):** `bin\setup_windows.bat start 512M R:`, `bin\setup_windows.bat status`, `bin\setup_windows.bat stop R:`
+- **Windows:** Not supported (falls back automatically to local disk storage).
 - **Linux:** `/dev/shm` is used automatically as native shared memory.
 - **macOS:** Mounted APFS RAM-disks under `/Volumes` are detected automatically.
 - **Tier 4 Background Sync Daemon:** `perl bin/amberdb_daemon.pl start`

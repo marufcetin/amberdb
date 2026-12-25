@@ -50,7 +50,7 @@ When `match_block => [ 2 ]` is configured in the schema, the engine unpacks `"5,
 
 ```perl
 # Fetch all products belonging to Category #12 in $O(1) time (Zero SQL JOINs!):
-my @products = $adb->field_fetch("catalog_product", 2, 12);
+my @products = $adb->fetch_field("catalog_product", 2, 12);
 ```
 
 ---
@@ -126,6 +126,6 @@ This ensures that uniqueness is enforced and variable string labels are indexed 
 - [Concept: JOIN-Free Architecture](Concept-JOIN-Free-Architecture)
 - [Concept: Repeat Blocks](Concept-Repeat-Blocks)
 - [Concept: Phonetic Accent Search](Concept-Phonetic-Accent-Search)
-- [Method: field_fetch](Method-field_fetch)
+- [Method: fetch_field](Method-field_fetch)
 - [Method: search_table](Method-search_table)
 - [File: .fld](File-fld) · [File: .src](File-src) · [File: .unq](File-unq)

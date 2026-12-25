@@ -32,7 +32,7 @@ AmberDB ikili indeks mimarisinde dosya tanıtıcı (file descriptor) ve I/O yük
 | Anahtar (Key) | Değer (Value / Payload) | Tip | Açıklama |
 |---|---|---|---|
 | `keys` | `pack("(Q>)*", @ids)` | 8-Bayt Big-Endian Binary | Tablodaki tüm aktif kayıtların sıralı ID dizisi. `read_all` buradan dilimlenir. |
-| `count` | Sayısal skaler (örn: `"1500"`) | ASCII String | Toplam aktif kayıt sayısı. `table_count` doğrudan bunu okur. |
+| `count` | Sayısal skaler (örn: `"1500"`) | ASCII String | Toplam aktif kayıt sayısı. `count_table` doğrudan bunu okur. |
 | `lastid` | Sayısal skaler (örn: `"1500"`) | ASCII String | Atanmış en yüksek veya en son kayıt kimliği. |
 | `j:keys` | `pack("(Q>)*", @junk_ids)` | 8-Bayt Big-Endian Binary | Tier B (Junk/Arşiv) soğuk kayıtların ID dizisi (`use_junk => 1`). |
 | `j:count` | Sayısal skaler | ASCII String | Toplam soğuk (junk) kayıt sayısı. |
@@ -50,7 +50,7 @@ AmberDB ikili indeks mimarisinde dosya tanıtıcı (file descriptor) ve I/O yük
 * **Konum:** `dbstore/table/${tablo}.fld`
 * **Format:** Berkeley DB (`DB_File`) Hash Tablosu
 * **Şema Ayarları:** `match_block => [ 1, 2, 4 ]`, `use_junk => 1`
-* **Amaç:** `field_fetch` ve `field_filter` aramalarında belirtilen alana göre kayıt ID'lerini anında getirmek.
+* **Amaç:** `fetch_field` ve `filter_field` aramalarında belirtilen alana göre kayıt ID'lerini anında getirmek.
 
 | Anahtar (Key) | Değer (Value / Payload) | Tip | Açıklama |
 |---|---|---|---|

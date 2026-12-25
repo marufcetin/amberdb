@@ -57,7 +57,7 @@ my $arama_markalari = $adb->field_fltkeys("catalog_product", {
 
 ## 5. Iliskili Maddeler ve Bakiniz
 
-- [Metot: field_filter](TR-Method-field_filter)
+- [Metot: filter_field](TR-Method-field_filter)
 - [Metot: facet_menu](TR-Method-facet_menu)
 - [Metot: field_allfltkeys](TR-Method-field_allfltkeys)
 - [Kavram: Ayrik Facet Filtreleme](TR-Concept-Disjunctive-Faceting)
