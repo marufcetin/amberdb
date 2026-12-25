@@ -293,11 +293,13 @@ sub os_is_pid_alive {
     return 0 unless defined $pid && $pid =~ /\A[1-9][0-9]*\z/;
 
     if (IS_WIN32) {
-        return 1 if kill( 0, $pid ) || $! == EPERM;
         my $output = `tasklist /FI "PID eq $pid" /FO CSV /NH 2>NUL`;
-        return _parse_tasklist_csv( $output, $pid );
+        return _parse_tasklist_csv( $output, $pid ) if $? == 0;
+        local $! = 0;
+        return ( kill( 0, $pid ) || $! == EPERM ) ? 1 : 0;
     }
 
+    local $! = 0;
     return ( kill( 0, $pid ) || $! == EPERM ) ? 1 : 0;
 }
 
