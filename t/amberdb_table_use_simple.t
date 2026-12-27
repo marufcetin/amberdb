@@ -66,13 +66,14 @@ my $adb = AmberDB->new(
 # 1. Schema Sanitization for use_simple Table
 # ============================================================
 subtest '1. Schema Sanitization & Path Verification' => sub {
-    plan tests => 9;
+    plan tests => 10;
 
     # Sessions table info should have index/block/cache definitions stripped, but behavioral flags preserved
     my $s_info = $adb->table_info('sessions');
     is( $s_info->{use_simple}, 1, 'use_simple is 1' );
     is( $s_info->{keep_deleted}, 1, 'keep_deleted preserved' );
-    ok( !exists $s_info->{blocks}, 'blocks stripped for use_simple table' );
+    ok( exists $s_info->{blocks} && ref( $s_info->{blocks} ) eq 'ARRAY', 'blocks preserved for use_simple table (inflate/deflate)' );
+    is( $s_info->{_has_schema}, 1, '_has_schema enabled when blocks defined on use_simple table' );
     ok( !exists $s_info->{match_block}, 'match_block stripped for use_simple table' );
     ok( !exists $s_info->{use_ramdisk}, 'use_ramdisk stripped for use_simple table' );
     ok( !exists $s_info->{ramdisk_ttl}, 'ramdisk_ttl stripped for use_simple table' );

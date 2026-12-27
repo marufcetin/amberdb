@@ -81,7 +81,7 @@ subtest 'Facet Rules Evaluation' => sub {
 # SUBTEST: bin_encode / bin_decode birim testi
 # ------------------------------------------------------------------
 subtest 'bin_encode / bin_decode unit round-trip & id_check' => sub {
-    plan tests => 21;
+    plan tests => 22;
 
     my $adb = AmberDB->new();
     my @ids = ( 1, 2, 3, 4, 5 );
@@ -120,8 +120,12 @@ subtest 'bin_encode / bin_decode unit round-trip & id_check' => sub {
 
     is( $adb->id_check( 'num_tbl', '00042' ), '42', 'id_check strips leading zeros' );
     ok( !defined $adb->id_check( 'num_tbl', '000' ), 'id_check rejects zero-only ID' );
-    is( $adb->id_check( 'num_tbl', '9223372036854775807' ), '9223372036854775807', 'id_check accepts 2^63-1 on 64-bit' );
-    ok( !defined $adb->id_check( 'num_tbl', '9223372036854775808' ), 'id_check rejects > 2^63-1 on 64-bit' );
+    SKIP: {
+        skip '64-bit integer support not available on this Perl build', 2
+          unless $AmberDB::Base::Encoder::HAS_QUAD;
+        is( $adb->id_check( 'num_tbl', '9223372036854775807' ), '9223372036854775807', 'id_check accepts 2^63-1 on 64-bit' );
+        ok( !defined $adb->id_check( 'num_tbl', '9223372036854775808' ), 'id_check rejects > 2^63-1 on 64-bit' );
+    }
 
     {
         no warnings 'once';
@@ -132,6 +136,12 @@ subtest 'bin_encode / bin_decode unit round-trip & id_check' => sub {
         my $packed32 = AmberDB::Base::Encoder::_pack_ids('9007199254740991');
         my ($unpacked32) = AmberDB::Base::Encoder::_unpack_ids($packed32);
         is( $unpacked32, 9007199254740991, '32-bit fallback packs/unpacks 2^53-1 safely' );
+
+        my $b32 = $adb->bin_add( '', [10] );
+        $b32 = $adb->bin_add( $b32, [20] );
+        $b32 = $adb->bin_add( $b32, [30, 40] );
+        my ( undef, @ids32 ) = $adb->bin_decode( $b32, 0, 0, 'asc' );
+        is_deeply( \@ids32, [10, 20, 30, 40], 'bin_add fast paths work in 32-bit mode (HAS_QUAD=0)' );
 
         eval { AmberDB::Base::Encoder::_unpack_ids( pack( 'NN', 2097152, 0 ) ) };
         like( $@, qr/32-bit Perl safe range/, '_unpack_ids croaks when ID exceeds 32-bit safe range' );

@@ -51,6 +51,21 @@ sub os_platform {
     return 'linux';
 }
 
+sub os_normalize_path {
+    my ($path) = _arg0(@_);
+    return $path unless defined $path && length $path;
+    if (IS_WIN_SHELL) {
+        $path =~ tr{\\}{/};
+    }
+    if (IS_MSYS) {
+        $path =~ s{\A/cygdrive/([a-zA-Z])(?=/|\z)}{uc($1) . ':'}e;
+        $path =~ s{\A/([a-zA-Z])(?=/|\z)}{uc($1) . ':'}e;
+    }
+    my $unc = ( $path =~ s{\A//}{} ) ? '//' : '';
+    $path =~ s{/+}{/}g;
+    return "$unc$path";
+}
+
 # ============================================================================
 # FILESYSTEM DURABILITY
 # ============================================================================

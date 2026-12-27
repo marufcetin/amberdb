@@ -249,7 +249,7 @@ sub dir_files {
             next unless $entry =~ $regex;
         }
 
-        my $path = File::Spec->catfile( $dir, $entry );
+        my $path = AmberDB::Base::OS::os_normalize_path("$dir/$entry");
         if ( $files_only ) {
             next unless -f $path;
         }

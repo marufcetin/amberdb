@@ -752,12 +752,18 @@ sub bin_add {
             my $id = $new_rids->[0];
             return $buffer unless defined $id && $id > 0;
             if ( length($buffer) < 8 ) {
-                return pack( 'Q>', $id );
+                return $HAS_QUAD ? pack( 'Q>', $id ) : _pack_single_id($id);
             }
-            my $last_id = unpack( 'Q>', substr( $buffer, -8, 8 ) );
-            return $buffer . pack( 'Q>', $id ) if $id > $last_id;
+            my $last_id = $HAS_QUAD
+              ? unpack( 'Q>', substr( $buffer, -8, 8 ) )
+              : (_unpack_ids( substr( $buffer, -8, 8 ) ))[0];
+            return $buffer . ( $HAS_QUAD ? pack( 'Q>', $id ) : _pack_single_id($id) ) if $id > $last_id;
         }
-        elsif ( length($buffer) < 8 || $new_rids->[0] > unpack( 'Q>', substr( $buffer, -8, 8 ) ) ) {
+        elsif ( length($buffer) < 8
+            || $new_rids->[0] > ( $HAS_QUAD
+                ? unpack( 'Q>', substr( $buffer, -8, 8 ) )
+                : (_unpack_ids( substr( $buffer, -8, 8 ) ))[0] ) )
+        {
             my $strictly_asc = 1;
             my $prev = 0;
             for my $id (@$new_rids) {

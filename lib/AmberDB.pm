@@ -1980,7 +1980,8 @@ sub inflate {
     my $is_batch = 0;
     my @input_records;
     if ( ref($data) eq 'ARRAY' ) {
-        if ( @$data && ref( $data->[0] ) eq 'ARRAY' ) {
+        return ( $res_type eq 'hash' ? {} : [] ) unless @$data;
+        if ( ref( $data->[0] ) eq 'ARRAY' ) {
             $is_batch = 1;
             @input_records = @$data;
         }
@@ -2592,6 +2593,7 @@ sub read_id {
 
     # Inflate integration
     if ($is_inflate) {
+        return unless @fields;
         return $self->inflate( $tableid, \@fields, $inf_opts );
     }
 
@@ -3103,6 +3105,7 @@ sub read_firstid {
         @fields = ( $fields[0], $self->dec_validate( $tableid, [ @fields[ 1 .. $#fields ] ] ) );
     }
     if ( $opts->{inflate} ) {
+        return unless @fields;
         my $inf_opts = ref($opts->{inflate}) eq 'HASH' ? $opts->{inflate} : {};
         return $self->inflate( $tableid, \@fields, $inf_opts );
     }
@@ -3210,6 +3213,7 @@ sub read_lastid {
         @fields = ( $fields[0], $self->dec_validate( $tableid, [ @fields[ 1 .. $#fields ] ] ) );
     }
     if ( $opts->{inflate} ) {
+        return unless @fields;
         my $inf_opts = ref($opts->{inflate}) eq 'HASH' ? $opts->{inflate} : {};
         return $self->inflate( $tableid, \@fields, $inf_opts );
     }
@@ -3279,6 +3283,7 @@ sub read_randid {
         @fields = ( $fields[0], $self->dec_validate( $tableid, [ @fields[ 1 .. $#fields ] ] ) );
     }
     if ( $opts->{inflate} ) {
+        return unless @fields;
         my $inf_opts = ref($opts->{inflate}) eq 'HASH' ? $opts->{inflate} : {};
         return $self->inflate( $tableid, \@fields, $inf_opts );
     }
@@ -5542,7 +5547,9 @@ sub id_check {
     return if ref $rid;
 
     my $table_info = $tableid ? $self->table_info($tableid) : {};
-    my $is_simple  = $self->config('use_simple') || ( $table_info && $table_info->{use_simple} );
+    my $is_simple  = $self->config('use_simple')
+      || ( $table_info && $table_info->{use_simple} )
+      || ( $table_info && $table_info->{id_type} && $table_info->{id_type} eq 'ascii' );
 
     # 1. Simple Mode: Safe Key Sanitization (no binary control chars, max 255 bytes)
     if ($is_simple) {

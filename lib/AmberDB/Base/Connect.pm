@@ -18,7 +18,17 @@ my $_rtlgenrand;
 sub _random_bytes {
     my ($len) = @_;
 
-    # 1. Native Windows (MSWin32): RtlGenRandom via Win32::API
+    # 1. Optional XS CSPRNG modules (Crypt::PRNG / Crypt::URandom)
+    if ( eval { require Crypt::PRNG; 1 } ) {
+        my $buf = eval { Crypt::PRNG::random_bytes($len) };
+        return $buf if defined $buf && length($buf) == $len;
+    }
+    if ( eval { require Crypt::URandom; 1 } ) {
+        my $buf = eval { Crypt::URandom::urandom($len) };
+        return $buf if defined $buf && length($buf) == $len;
+    }
+
+    # 2. Native Windows (MSWin32): RtlGenRandom via Win32::API
     if ( AmberDB::Base::OS::os_is_win32() ) {
         unless ($_rtlgenrand) {
             if ( eval { require Win32::API; 1 } ) {
@@ -31,7 +41,7 @@ sub _random_bytes {
         }
     }
 
-    # 2. Linux, WSL, macOS, BSD, MSYS2/Cygwin: /dev/urandom device
+    # 3. Linux, WSL, macOS, BSD, MSYS2/Cygwin: /dev/urandom device
     for my $dev ( '/dev/urandom', '/dev/arandom' ) {
         if ( -r $dev && sysopen( my $fh, $dev, 0 ) ) {
             binmode $fh;

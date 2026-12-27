@@ -1,5 +1,14 @@
 Revision history for AmberDB
 
+5.26.9  2026-12-28
+        - [2026-12-28] Added optional `Crypt::PRNG` and `Crypt::URandom` CSPRNG probes to `AmberDB::Base::Connect::_random_bytes()` (aligned with `Misk::Util::Random`, keeping fail-closed behavior with no `rand()` fallback).
+        - [2026-12-28] Used absolute `$Bin/../lib` in `t/amberdb_path_resolution.t` so `chdir` tests still resolve lazy-loaded locale modules under `-Ilib`.
+        - [2026-12-28] Added `os_normalize_path()` to `AmberDB::Base::OS` (aligned with `Misk::Util::OS::normalize_path()`); normalized table paths in `AmberDB::Base::Schema::table_path()` and replaced `File::Spec->catfile()` in `AmberDB::Base::dir_files()` with `os_normalize_path("$dir/$entry")` (fixes Windows `del_table` `Permission denied` failure in `t/amberdb_tools.t` without touching `table_close()`).
+        - [2026-12-28] Fixed 32-bit Perl `Invalid type 'Q' in pack/unpack` in `AmberDB::Base::Encoder::bin_add()` fast paths by guarding `Q>` with `$HAS_QUAD` (using `_pack_single_id`/`_unpack_ids` fallback); skipped 64-bit `2^63-1` checks on 32-bit builds and added `HAS_QUAD=0` `bin_add` coverage in `t/amberdb_index.t`.
+        - [2026-12-28] Preserved `blocks` (and continued into `_has_schema`/`_block_keys` computation) in `AmberDB::Base::Schema::normalize_blocks()` when `use_simple => 1` so simple tables retain `inflate`/`deflate` support while still stripping index/cache/ramdisk rules; updated `t/amberdb_table_use_simple.t`.
+        - [2026-12-28] Fixed `id_check()` to honor `id_type => 'ascii'` (matching `read_all()` and `count_table()`), allowing ASCII primary keys on schema-enabled tables without requiring `use_simple => 1`.
+        - [2026-12-28] Handled empty arrayref directly inside `inflate()` (returns `{}` for `result => 'hash'`, otherwise `[]`) and guarded empty single-record reads before `inflate()` in `read_id`, `read_firstid`, `read_lastid`, and `read_randid` (returns `undef`).
+
 5.26.8  2026-12-25
         - [2026-12-27] Moved `set_shared()` / `get_shared()` / `del_shared()` (renamed from `*_shmem`) from `AmberDB::Base::Ramdisk` to `AmberDB::Base::Cache`, renamed `shmem_dir` / `shmem` path to `shared_dir` / `shared`, upgraded `*_shared` to `($group, $key, $val, $ttl)` reusing AmberDB's `table_read`/`table_write`/`table_close`/`recs_get`/`recs_put` API (`${shared_dir}/${group}.shm`) via `get_path('shared', { type => 'ram' })` (with automatic disk fallback when RAM-disk is unmounted); renamed `clear_cache()` to `del_cache()` and removed legacy aliases `cache_read`, `cache_write`, `cache_delete`; updated `AmberDB`, `Transact`, `Tools::{Index,Update}`, `t/amberdb_cache.t`, `t/amberdb_use_cache.t`, and `xt/amberdb_ramdisk.t`.
         - [API & CLI CONSOLIDATION]

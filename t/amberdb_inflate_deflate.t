@@ -426,4 +426,27 @@ subtest '10. Schema guard: No deflate/inflate without schema or non-matching str
     is_deeply( $def_mismatch, $mismatch_doc, "deflate leaves non-matching structure untouched" );
 };
 
+subtest 'Empty results with inflate => 1' => sub {
+    my $missing = $adb->read_id( 'catalog_brand', 999999, { inflate => 1 } );
+    is( $missing, undef, "read_id missing record with inflate returns undef" );
+
+    my $empty_schema = {
+        name   => "Empty Table",
+        blocks => [
+            { id => "id",   name => "ID",   type => "auto_id" },
+            { id => "name", name => "Name", type => "text" },
+        ],
+    };
+    ok( $adb->table_infset( "empty_inflate_test", $empty_schema ), "Created empty_inflate_test schema" );
+    $adb->insert_id( "empty_inflate_test", { name => "temp" } );
+    $adb->delete_id( "empty_inflate_test", 1 );
+
+    is_deeply( $adb->read_all( "empty_inflate_test", inflate => 1 ), [], "read_all empty table with inflate returns []" );
+    is_deeply(
+        $adb->read_all( "empty_inflate_test", inflate => { result => 'hash' } ),
+        {},
+        "read_all empty table with inflate result=hash returns {}"
+    );
+};
+
 done_testing();

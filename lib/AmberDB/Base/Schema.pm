@@ -438,20 +438,19 @@ sub normalize_blocks {
 
     # ------------------------------------------------------------------------
     # Pipeline Step 2: Simple Mode Stripping
-    # In simple key-value mode, selectively strip columnar, indexing, relational,
-    # and caching definitions to enforce lightweight operation.
+    # In simple key-value mode, selectively strip indexing, relational,
+    # and caching definitions while preserving blocks for inflate/deflate.
     # ------------------------------------------------------------------------
     if ( $schema->{use_simple} && ( $schema->{use_ramdisk} // 0 ) != 3 ) {
         delete @{$schema}{
             qw(
-              blocks match_block search_block view_block facet_block filter_block
+              match_block search_block view_block facet_block filter_block
               suggest_block suggest_join
               slug_block sort_block sort_fields use_facet facet_rules use_junk junk_rules
               record_index repeat_start repeat_field repeat_ids repeat_search field_rules
               use_ramdisk ramdisk_ttl use_cache cache_ttl
             )
         };
-        return $schema;
     }
 
     # ------------------------------------------------------------------------
@@ -749,7 +748,7 @@ sub table_path {
 
     # Volatile RAM-Disk Tier 3: table lives strictly on RAM-disk
     if ( $table_info && ( $table_info->{use_ramdisk} // 0 ) == 3 && $self->ramdisk_is_mounted() ) {
-        my $target = $self->ramdisk_path($table);
+        my $target = AmberDB::Base::OS::os_normalize_path( $self->ramdisk_path($table) );
         $self->{_table}->{$table}->{_path} = $target;
         return $target . ( $with_ext ? ".$self->{db_ext}" : "" );
     }
@@ -761,7 +760,7 @@ sub table_path {
 
     # return table path if simple mode
     if ( $self->config('use_simple') ) {
-        my $target = ( $self->path('dbase_dir') || "." ) . "/$table";
+        my $target = AmberDB::Base::OS::os_normalize_path( ( $self->path('dbase_dir') || "." ) . "/$table" );
         my ($parent_dir) = $target =~ m{^(.+)[/\\][^/\\]+$};
         if ( $parent_dir && !$self->dir_exist($parent_dir) ) {
             croak "[AMBERDB_FATAL] Database directory '$parent_dir' does not exist for table '$table'";
@@ -771,14 +770,14 @@ sub table_path {
     }
 
     # set path value
-    my $dbase_dir = $self->path('dbase_dir') || ".";
+    my $dbase_dir = AmberDB::Base::OS::os_normalize_path( $self->path('dbase_dir') || "." );
 
     my ($dbase) = ( $table =~ /^([a-z0-9]+)_/i );
     $dbase //= "";
 
     # if root dbase
     if ( $self->{_dbase}->{$dbase}->{root} ) {
-        my $target = ( $self->path('dbase_dir') || "." ) . "/$table";
+        my $target = AmberDB::Base::OS::os_normalize_path( "$dbase_dir/$table" );
         my ($parent_dir) = $target =~ m{^(.+)[/\\][^/\\]+$};
         if ( $parent_dir && !$self->dir_exist($parent_dir) ) {
             croak "[AMBERDB_FATAL] Database directory '$parent_dir' does not exist for table '$table'";
@@ -848,7 +847,7 @@ sub table_path {
         }
     }
 
-    my $target = "$dbase_dir/$table";
+    my $target = AmberDB::Base::OS::os_normalize_path("$dbase_dir/$table");
     $self->{_table}->{$table}->{_path} = $target;
 
     return $self->{_table}->{$table}->{_path} . ($with_ext ? ".$self->{db_ext}" : "");

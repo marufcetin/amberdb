@@ -17,7 +17,8 @@ use Cwd qw(getcwd abs_path);
 use File::Temp qw(tempdir);
 use File::Path qw(make_path);
 
-use lib 'lib';
+use FindBin qw($Bin);
+use lib "$Bin/../lib";
 use AmberDB;
 
 delete local $ENV{AMBERDB_TEST_RAMDISK};
