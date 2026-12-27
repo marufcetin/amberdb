@@ -255,7 +255,7 @@ sub update_table {
 
         # Yeni dosyayi sifir temiz yazma modunda ac
         $adb->table_close($file_path);
-        $adb->clear_cache($tableid);
+        $adb->del_cache($tableid);
         my $new_db = $adb->table_write($file_path);
         unless ($new_db) {
             return { status => 'error', table => $tableid, error => "Could not open $file_path for writing" };
@@ -277,7 +277,7 @@ sub update_table {
             my $idx_f = "$table_path.$iext";
             unlink $idx_f if -e $idx_f;
         }
-    $adb->clear_cache($tableid);
+    $adb->del_cache($tableid);
     }
     else {
         $backup_file //= "None (already ABR v1)";

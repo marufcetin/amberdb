@@ -752,7 +752,7 @@ sub update_id {
     unless ($is_txn) { $self->flock_close( $tableid, $rid ); }
 
     # Cache invalidate
-    $self->clear_cache($tableid, $rid);
+    $self->del_cache($tableid, $rid);
 
     my @new_rec = ( $rid, @record );
 
@@ -907,7 +907,7 @@ sub update_list {
         }
 
         push @records_to_put, [ $rid, $self->db_encode( @{$new_record}[ 1 .. $#$new_record ] ) ];
-        $self->clear_cache( $tableid, $rid );
+        $self->del_cache( $tableid, $rid );
         $statu{$rid} = 1;
 
         my @old_rec = $old_raw ? ( $rid, $self->db_decode($old_raw) ) : ($rid);
@@ -1190,7 +1190,7 @@ sub update_field {
     $self->table_close($file_path);
     unless ($is_txn) { $self->flock_close( $tableid, $rid ); }
 
-    $self->clear_cache( $tableid, $rid );
+    $self->del_cache( $tableid, $rid );
     $self->ramdisk_delete( $tableid, $rid );
     $self->recs_back( "edit", $tableid, [ $rid, $raw_val ] );
 
@@ -1335,7 +1335,7 @@ sub insert_field {
     $self->table_close($file_path);
     unless ($is_txn) { $self->flock_close( $tableid, $rid ); }
 
-    $self->clear_cache( $tableid, $rid );
+    $self->del_cache( $tableid, $rid );
     $self->ramdisk_delete( $tableid, $rid );
     $self->recs_back( "edit", $tableid, [ $rid, $raw_val ] );
 
@@ -1498,7 +1498,7 @@ sub delete_field {
     $self->table_close("$ramdisk_path.$self->{db_ext}") if $ramdisk_path;
     unless ($is_txn) { $self->flock_close( $tableid, $rid ); }
 
-    $self->clear_cache( $tableid, $rid );
+    $self->del_cache( $tableid, $rid );
     unless ($is_async_write) {
         $self->recs_back( "edit", $tableid, [ $rid, $raw_val ] );
     }
@@ -1614,7 +1614,7 @@ sub delete_id {
     unless ($is_txn) { $self->flock_close( $tableid, $rid ); }
 
     # Cache invalidate
-    $self->clear_cache($tableid, $rid);
+    $self->del_cache($tableid, $rid);
 
     # Text backup record
     unless ( $is_async_write || $use_ramdisk == 3 ) {
@@ -1728,7 +1728,7 @@ sub delete_list {
         $statu{$rid} = 1;
         push @del_rids, $rid;
         push @batch,    [ $rid, $self->db_decode($raw) ];
-        $self->clear_cache( $tableid, $rid );
+        $self->del_cache( $tableid, $rid );
     }
 
     if (@del_rids) {
@@ -5282,7 +5282,7 @@ sub table_truncate {
     my $table_info  = $self->table_info($tableid);
     my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // 0 ) : 0;
 
-    $self->clear_cache($tableid);
+    $self->del_cache($tableid);
 
     if ($use_ramdisk) {
         $self->ramdisk_delete($tableid);
@@ -5846,7 +5846,7 @@ sub recs_put {
     }
 
     # Invalidate L1 record cache of this table (writes are rare; keeps alias ids safe)
-    $self->clear_cache("rec:$tableid") if $tableid;
+    $self->del_cache("rec:$tableid") if $tableid;
 
     # RAM-disk Tier 2 (mirror) or (Tier 4 in active transaction) dual-write
     if ( @mirror_records && !$no_mirror && $tableid && $self->ramdisk_is_mounted() ) {
@@ -5924,7 +5924,7 @@ sub recs_del {
     }
 
     # Invalidate L1 record cache of this table
-    $self->clear_cache("rec:$tableid") if $tableid;
+    $self->del_cache("rec:$tableid") if $tableid;
 
     # RAM-disk Tier 2 (mirror) or (Tier 4 in active transaction) dual-write
     if ( !$no_mirror && $tableid && $self->ramdisk_is_mounted() ) {

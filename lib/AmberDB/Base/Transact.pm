@@ -361,8 +361,8 @@ sub _txn_apply_rollback {
 
     # Clear in-memory caches for affected tables
     foreach my $tableid ( keys %affected_tables ) {
-        $self->clear_cache($tableid);
-        $self->clear_cache("rec:$tableid");
+        $self->del_cache($tableid);
+        $self->del_cache("rec:$tableid");
         delete $self->{_auth}->{$tableid} if $self->{_auth};
     }
 

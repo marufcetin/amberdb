@@ -582,34 +582,33 @@ subtest 'table_dir custom storage directory (Disk & RAM-Disk)' => sub {
 subtest 'Shared Memory (shared) Store & Zero-Fallback Validation' => sub {
     plan tests => 28;
 
-    # 1. Scalar, Hash, Array storage in active RAM-disk
-    ok( $adb->set_shared( 'test_scalar', 'hello_world' ), 'set_shared stored scalar' );
-    is( $adb->get_shared('test_scalar'), 'hello_world', 'get_shared retrieved scalar' );
+    # 1. Scalar, Hash, Array storage in active RAM-disk (DB_File per group)
+    ok( $adb->set_shared( 'app', 'test_scalar', 'hello_world' ), 'set_shared stored scalar' );
+    is( $adb->get_shared( 'app', 'test_scalar' ), 'hello_world', 'get_shared retrieved scalar' );
 
     my $hash_data = { user => 'maruf', roles => [ 'admin', 'dev' ], active => 1 };
-    ok( $adb->set_shared( 'user_profile', $hash_data ), 'set_shared stored complex hash ref' );
-    is_deeply( $adb->get_shared('user_profile'), $hash_data, 'get_shared retrieved complex hash ref accurately' );
+    ok( $adb->set_shared( 'app', 'user_profile', $hash_data ), 'set_shared stored complex hash ref' );
+    is_deeply( $adb->get_shared( 'app', 'user_profile' ), $hash_data, 'get_shared retrieved complex hash ref accurately' );
 
     my $arr_data = [ 100, 200, 300, { nested => 'ok' } ];
-    ok( $adb->set_shared( 'config_items', $arr_data ), 'set_shared stored array ref' );
-    is_deeply( $adb->get_shared('config_items'), $arr_data, 'get_shared retrieved array ref accurately' );
+    ok( $adb->set_shared( 'app', 'config_items', $arr_data ), 'set_shared stored array ref' );
+    is_deeply( $adb->get_shared( 'app', 'config_items' ), $arr_data, 'get_shared retrieved array ref accurately' );
 
-    # Verify physical file existence in $ramdisk_dir/shared/
-    my $shm_path = File::Spec->catfile( $adb->path('shared_dir'), 'test_scalar.shm' );
-    ok( -e $shm_path, 'Physical .shm file exists in shared/' );
+    # Verify physical DB_File existence in $ramdisk_dir/shared/
+    my $shm_path = File::Spec->catfile( $adb->path('shared_dir'), 'app.shm' );
+    ok( -e $shm_path, 'Physical app.shm file exists in shared/' );
 
-    # 2. Deletion
-    ok( $adb->del_shared('test_scalar'), 'del_shared removed test_scalar' );
-    is( $adb->get_shared('test_scalar'), undef, 'get_shared returns undef for deleted key' );
-    ok( !-e $shm_path, 'Physical .shm file removed by del_shared' );
+    # 2. Key Deletion (leaves group file and sibling keys intact)
+    ok( $adb->del_shared( 'app', 'test_scalar' ), 'del_shared removed test_scalar' );
+    is( $adb->get_shared( 'app', 'test_scalar' ), undef, 'get_shared returns undef for deleted key' );
+    ok( -e $shm_path, 'Group app.shm file remains for sibling keys' );
 
     # 3. TTL Expiration
-    ok( $adb->set_shared( 'ttl_key', 'short_lived', 1 ), 'set_shared stored key with 1s TTL' );
-    is( $adb->get_shared('ttl_key'), 'short_lived', 'get_shared immediately returns unexpired key' );
+    ok( $adb->set_shared( 'ttl', 'ttl_key', 'short_lived', 1 ), 'set_shared stored key with 1s TTL' );
+    is( $adb->get_shared( 'ttl', 'ttl_key' ), 'short_lived', 'get_shared immediately returns unexpired key' );
     sleep 2;
-    is( $adb->get_shared('ttl_key'), undef, 'get_shared returns undef after TTL expiry' );
-    my $ttl_file = File::Spec->catfile( $adb->path('shared_dir'), 'ttl_key.shm' );
-    ok( !-e $ttl_file, 'Expired file was unlinked by get_shared' );
+    is( $adb->get_shared( 'ttl', 'ttl_key' ), undef, 'get_shared returns undef after TTL expiry' );
+    ok( $adb->del_shared('ttl'), 'del_shared group removed ttl.shm' );
 
     # 4. Zero-Fallback & Database Name Validation (No RAM-disk active)
     my $plain_tmp = tempdir( CLEANUP => 1 );
@@ -620,8 +619,9 @@ subtest 'Shared Memory (shared) Store & Zero-Fallback Validation' => sub {
             path     => { dbase_dir => $plain_tmp }
         );
         is( $plain_db->config('ramdisk_mounted'), 0, 'Unmounted AmberDB has ramdisk_mounted => 0' );
-        is( $plain_db->set_shared( 'forbidden_key', 'should_not_save' ), undef, 'set_shared returns undef when unmounted' );
-        is( $plain_db->get_shared('forbidden_key'), undef, 'get_shared returns undef when unmounted' );
+        ok( $plain_db->set_shared( 'app', 'disk_fallback_key', 'saved_on_disk' ), 'set_shared falls back to disk when unmounted' );
+        is( $plain_db->get_shared( 'app', 'disk_fallback_key' ), 'saved_on_disk', 'get_shared retrieves disk fallback value when unmounted' );
+        ok( $plain_db->del_shared( 'app', 'disk_fallback_key' ), 'del_shared removes disk fallback key' );
 
         # Verify zero-fallback: ramdisk_dir and all *_rdir paths are empty string
         is( $plain_db->ramdisk_dir(), '', 'ramdisk_dir is empty string when unmounted' );

@@ -74,7 +74,7 @@ sub set_index {
             }
         }
     }
-    $adb->clear_cache($tableid);
+    $adb->del_cache($tableid);
 
     # 2. Read records if list empty.
     if ( !@records ) {

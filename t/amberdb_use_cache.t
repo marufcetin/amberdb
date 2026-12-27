@@ -62,7 +62,7 @@ subtest 'read_id L1 cache' => sub {
 };
 
 subtest 'write invalidates cache' => sub {
-    $adb->clear_cache('rec:cached_t');
+    $adb->del_cache('rec:cached_t');
     $adb->read_id( 'cached_t', 1 );
     ok( defined $adb->get_cache( 'rec:cached_t', 1 ), 'cached before update' );
     $adb->update_id( 'cached_t', 1, 'one-updated' );
@@ -76,7 +76,7 @@ subtest 'write invalidates cache' => sub {
 };
 
 subtest 'read_list L1 cache' => sub {
-    $adb->clear_cache('rec:cached_t');
+    $adb->del_cache('rec:cached_t');
     my @l1 = $adb->read_list( 'cached_t', [1] );
     is( scalar @l1, 1, 'read_list returns record' );
     ok( defined $adb->get_cache( 'rec:cached_t', 1 ), 'read_list populated cache' );
