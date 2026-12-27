@@ -127,9 +127,9 @@ subtest 'get_path() instance & pre-new() class contract (disk/ram fallback)' => 
     {
         local $ENV{AMBERDB_TEST_RAMDISK} = '0';
         my $cls_root = AmberDB->get_path( { dbase_dir => $fresh_db } );
-        is( $cls_root, $root =~ s{\\}{/}r . "/fresh_uninitialized_db", 'class get_path default type=disk resolves full dbase_dir' );
-        is( AmberDB->get_path( 'queue', { dbase_dir => $fresh_db } ), "$cls_root/queue", 'class get_path("queue") returns disk subpath' );
-        is( AmberDB->get_path( 'lock', { type => 'ram', dbase_dir => $fresh_db } ), "$cls_root/lock", 'class get_path("lock", { type => "ram" }) falls back to disk when unmounted' );
+        is( _norm_path($cls_root), _norm_path($root) . "/fresh_uninitialized_db", 'class get_path default type=disk resolves full dbase_dir' );
+        is( _norm_path( AmberDB->get_path( 'queue', { dbase_dir => $fresh_db } ) ), _norm_path("$cls_root/queue"), 'class get_path("queue") returns disk subpath' );
+        is( _norm_path( AmberDB->get_path( 'lock', { type => 'ram', dbase_dir => $fresh_db } ) ), _norm_path("$cls_root/lock"), 'class get_path("lock", { type => "ram" }) falls back to disk when unmounted' );
         is( _norm_path( AmberDB->get_path( 'queue', { database => 'shop1' } ) ), _norm_path( abs_path($app1) ) . '/.amberdb_shop1/queue', 'class get_path resolves database => shop1 under cwd' );
         ok( !-e $fresh_db, 'class get_path is read-only and did not create dbase_dir' );
     }

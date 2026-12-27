@@ -92,9 +92,10 @@ sub del_cache {
 }
 
 # ============================================================================
-# Shared Storage (shared) Operations - RAM-Disk DB_File (${group}.shm)
+# Shared Storage (shared) Operations - DB_File (${group}.shm)
 # Uses AmberDB's own table_*/recs_* API and db_encode/db_decode.
-# Strictly active only when RAM-disk is mounted (zero fallback to disk).
+# Uses RAM-disk via get_path('shared', { type => 'ram' }) and falls back
+# to physical disk automatically when RAM-disk is not mounted.
 # ============================================================================
 
 sub set_shared {
@@ -270,7 +271,7 @@ __END__
 
 =head1 NAME
 
-AmberDB::Base::Cache - In-memory (L1 process) object cache and persistent staging buffer engine
+AmberDB::Base::Cache - In-memory (L1 process) object cache, shared cross-process store, and persistent staging buffer engine
 
 =head1 SYNOPSIS
 
@@ -279,14 +280,21 @@ AmberDB::Base::Cache - In-memory (L1 process) object cache and persistent stagin
   my @records = $adb->get_cache("catalog_product", "featured_items");
   $adb->del_cache("catalog_product", "featured_items");
 
-  # 2. Persistent Disk Buffer Staging (stored in dbase_dir/buffer/):
+  # 2. Shared Cross-Process Store (DB_File ${group}.shm in RAM-disk or disk fallback):
+  $adb->set_shared("reports", "daily_totals", { orders => 42 }, 300);
+  my $totals = $adb->get_shared("reports", "daily_totals");
+  $adb->del_shared("reports", "daily_totals");
+
+  # 3. Persistent Disk Buffer Staging (stored in dbase_dir/buffer/):
   $adb->buffer_write("export_job", @large_dataset_chunks);
   my @staged_data = $adb->buffer_read("export_job");
   $adb->buffer_delete("export_job");
 
 =head1 DESCRIPTION
 
-C<AmberDB::Base::Cache> provides in-memory process caching (L1) and temporary staging disk buffer
-management under C<dbstore/buffer/>.
+C<AmberDB::Base::Cache> provides in-memory process caching (L1), cross-process
+C<DB_File> shared storage (C<get_path('shared', { type =E<gt> 'ram' })> with
+automatic disk fallback), and temporary staging disk buffer management under
+C<dbstore/buffer/>.
 
 =cut

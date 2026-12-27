@@ -236,7 +236,7 @@ if ( !$detected_dbname && $target_db =~ m{([^\/\\]+)[\/\\]dbstore$}i ) {
 }
 if ( $detected_dbname && $detected_dbname ne 'dbstore' ) {
     $adb->{_connect}->{database} = $detected_dbname;
-    $adb->clear_cache('ramdisk');
+    $adb->del_cache('ramdisk');
     $adb->ramdisk_setup();
 }
 
@@ -1004,7 +1004,7 @@ for my $raw (@raw_tokens) {
         elsif ( $k eq 'database' || $k eq 'dbname' ) {
             $opt_database = $val;
             $adb->{_connect}->{database} = $val;
-            $adb->clear_cache('ramdisk');
+            $adb->del_cache('ramdisk');
             $adb->ramdisk_setup();
         }
         else {
@@ -1329,7 +1329,7 @@ if ( defined $opt_action && $opt_action eq 'connect' ) {
 
     $adb->set_datadir($target_data_dir);
     $adb->{_connect}->{database} = $conn_db;
-    $adb->clear_cache('ramdisk');
+    $adb->del_cache('ramdisk');
     $adb->ramdisk_setup();
 
     # Authenticate and generate token
