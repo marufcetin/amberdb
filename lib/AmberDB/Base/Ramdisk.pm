@@ -435,7 +435,7 @@ sub ramdisk_setup {
     }
 
     # Populate paths and subdirectories
-    my ( $tbl_dir, $schema_dir, $config_dir, $lock_dir, $session_dir, $tbl_rdir, $shmem_dir );
+    my ( $tbl_dir, $schema_dir, $config_dir, $lock_dir, $session_dir, $tbl_rdir, $shared_dir );
 
     if ($is_mounted) {
         $tbl_dir    = $self->path('table_dir')  || "$dbase_dir/table";
@@ -445,19 +445,19 @@ sub ramdisk_setup {
         $tbl_rdir    = $opts{table_rdir} || "$ramdisk_dir/table";
         $lock_dir    = "$ramdisk_dir/lock";
         $session_dir = "$ramdisk_dir/session";
-        $shmem_dir   = "$ramdisk_dir/shmem";
+        $shared_dir  = "$ramdisk_dir/shared";
 
         $self->path(
             ramdisk_dir => $ramdisk_dir,
             table_rdir  => $tbl_rdir,
             lock_dir    => $lock_dir,
             session_dir => $session_dir,
-            shmem_dir   => $shmem_dir,
+            shared_dir  => $shared_dir,
         );
 
         my $old_umask = umask(0000);
         my $make_ok = eval {
-            for my $dir ( $ramdisk_dir, $tbl_rdir, $lock_dir, $session_dir, $shmem_dir, "$ramdisk_dir/journal" ) {
+            for my $dir ( $ramdisk_dir, $tbl_rdir, $lock_dir, $session_dir, $shared_dir, "$ramdisk_dir/journal" ) {
                 $self->make_path($dir);
                 chmod 0777, $dir if -d $dir;
             }
@@ -479,8 +479,8 @@ sub ramdisk_setup {
         $lock_dir    = $self->path('lock_dir')    || "$dbase_dir/lock";
         $session_dir = $self->path('session_dir') || "$dbase_dir/session";
 
-        $tbl_rdir  = '';
-        $shmem_dir = '';
+        $tbl_rdir   = '';
+        $shared_dir = '';
 
         $self->path(
             ramdisk_dir => '',
@@ -488,7 +488,7 @@ sub ramdisk_setup {
             lock_dir    => $lock_dir,
             session_dir => $session_dir,
         );
-        delete $self->{_path}->{shmem_dir};
+        delete $self->{_path}->{shared_dir};
         delete $self->{_path}->{ramdisk_dir};
         delete $self->{_path}->{table_rdir};
     }
@@ -537,7 +537,7 @@ sub ramdisk_setup {
         schema_dir   => $schema_dir,
         config_dir   => $config_dir,
         table_rdir   => $tbl_rdir,
-        shmem_dir    => $is_mounted ? ( $self->path('shmem_dir') // '' ) : '',
+        shared_dir   => $is_mounted ? ( $self->path('shared_dir') // '' ) : '',
         ramdisk_size => $disk_size,
         is_mounted   => $is_mounted,
         mount_desc   => $mount_desc,
@@ -1203,16 +1203,16 @@ sub ramdisk_sync_all {
 }
 
 # ============================================================================
-# Shared Memory (shmem) Operations - Pure RAM-Disk Key-Value Store
+# Shared Storage (shared) Operations - Pure RAM-Disk Key-Value Store
 # Strictly active only when RAM-disk is mounted (zero fallback to disk)
 # ============================================================================
 
-sub set_shmem {
+sub set_shared {
     my ( $self, $key, $val, $ttl ) = @_;
     return unless defined $key && length $key;
     return unless $self->ramdisk_is_mounted();
 
-    my $shm_dir = $self->path('shmem_dir');
+    my $shm_dir = $self->path('shared_dir');
     return unless defined $shm_dir && -d $shm_dir;
 
     $key =~ s{[^a-zA-Z0-9_.-]}{_}g;
@@ -1237,12 +1237,12 @@ sub set_shmem {
     return 1;
 }
 
-sub get_shmem {
+sub get_shared {
     my ( $self, $key ) = @_;
     return unless defined $key && length $key;
     return unless $self->ramdisk_is_mounted();
 
-    my $shm_dir = $self->path('shmem_dir');
+    my $shm_dir = $self->path('shared_dir');
     return unless defined $shm_dir && -d $shm_dir;
 
     $key =~ s{[^a-zA-Z0-9_.-]}{_}g;
@@ -1269,12 +1269,12 @@ sub get_shmem {
     return $payload->{data};
 }
 
-sub del_shmem {
+sub del_shared {
     my ( $self, $key ) = @_;
     return 0 unless defined $key && length $key;
     return 0 unless $self->ramdisk_is_mounted();
 
-    my $shm_dir = $self->path('shmem_dir');
+    my $shm_dir = $self->path('shared_dir');
     return 0 unless defined $shm_dir && -d $shm_dir;
 
     $key =~ s{[^a-zA-Z0-9_.-]}{_}g;

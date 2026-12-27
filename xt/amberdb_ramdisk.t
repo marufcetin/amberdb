@@ -37,9 +37,9 @@ subtest 'Method Existence & Path Symmetry' => sub {
     can_ok( 'AmberDB', 'ramdisk_preload' );
     can_ok( 'AmberDB', 'ramdisk_delete' );
     can_ok( 'AmberDB', 'ramdisk_setup' );
-    can_ok( 'AmberDB', 'set_shmem' );
-    can_ok( 'AmberDB', 'get_shmem' );
-    can_ok( 'AmberDB', 'del_shmem' );
+    can_ok( 'AmberDB', 'set_shared' );
+    can_ok( 'AmberDB', 'get_shared' );
+    can_ok( 'AmberDB', 'del_shared' );
 
     my $t_path = $adb->table_path('sample_tbl');
     my $r_path = $adb->ramdisk_path('sample_tbl');
@@ -579,37 +579,37 @@ subtest 'table_dir custom storage directory (Disk & RAM-Disk)' => sub {
     like( $schema_content, qr{table_dir\s*=>\s*"siparis"}, 'table_infset persists table_dir => "siparis"' );
 };
 
-subtest 'Shared Memory (shmem) Store & Zero-Fallback Validation' => sub {
+subtest 'Shared Memory (shared) Store & Zero-Fallback Validation' => sub {
     plan tests => 28;
 
     # 1. Scalar, Hash, Array storage in active RAM-disk
-    ok( $adb->set_shmem( 'test_scalar', 'hello_world' ), 'set_shmem stored scalar' );
-    is( $adb->get_shmem('test_scalar'), 'hello_world', 'get_shmem retrieved scalar' );
+    ok( $adb->set_shared( 'test_scalar', 'hello_world' ), 'set_shared stored scalar' );
+    is( $adb->get_shared('test_scalar'), 'hello_world', 'get_shared retrieved scalar' );
 
     my $hash_data = { user => 'maruf', roles => [ 'admin', 'dev' ], active => 1 };
-    ok( $adb->set_shmem( 'user_profile', $hash_data ), 'set_shmem stored complex hash ref' );
-    is_deeply( $adb->get_shmem('user_profile'), $hash_data, 'get_shmem retrieved complex hash ref accurately' );
+    ok( $adb->set_shared( 'user_profile', $hash_data ), 'set_shared stored complex hash ref' );
+    is_deeply( $adb->get_shared('user_profile'), $hash_data, 'get_shared retrieved complex hash ref accurately' );
 
     my $arr_data = [ 100, 200, 300, { nested => 'ok' } ];
-    ok( $adb->set_shmem( 'config_items', $arr_data ), 'set_shmem stored array ref' );
-    is_deeply( $adb->get_shmem('config_items'), $arr_data, 'get_shmem retrieved array ref accurately' );
+    ok( $adb->set_shared( 'config_items', $arr_data ), 'set_shared stored array ref' );
+    is_deeply( $adb->get_shared('config_items'), $arr_data, 'get_shared retrieved array ref accurately' );
 
-    # Verify physical file existence in $ramdisk_dir/shmem/
-    my $shm_path = File::Spec->catfile( $adb->path('shmem_dir'), 'test_scalar.shm' );
-    ok( -e $shm_path, 'Physical .shm file exists in shmem/' );
+    # Verify physical file existence in $ramdisk_dir/shared/
+    my $shm_path = File::Spec->catfile( $adb->path('shared_dir'), 'test_scalar.shm' );
+    ok( -e $shm_path, 'Physical .shm file exists in shared/' );
 
     # 2. Deletion
-    ok( $adb->del_shmem('test_scalar'), 'del_shmem removed test_scalar' );
-    is( $adb->get_shmem('test_scalar'), undef, 'get_shmem returns undef for deleted key' );
-    ok( !-e $shm_path, 'Physical .shm file removed by del_shmem' );
+    ok( $adb->del_shared('test_scalar'), 'del_shared removed test_scalar' );
+    is( $adb->get_shared('test_scalar'), undef, 'get_shared returns undef for deleted key' );
+    ok( !-e $shm_path, 'Physical .shm file removed by del_shared' );
 
     # 3. TTL Expiration
-    ok( $adb->set_shmem( 'ttl_key', 'short_lived', 1 ), 'set_shmem stored key with 1s TTL' );
-    is( $adb->get_shmem('ttl_key'), 'short_lived', 'get_shmem immediately returns unexpired key' );
+    ok( $adb->set_shared( 'ttl_key', 'short_lived', 1 ), 'set_shared stored key with 1s TTL' );
+    is( $adb->get_shared('ttl_key'), 'short_lived', 'get_shared immediately returns unexpired key' );
     sleep 2;
-    is( $adb->get_shmem('ttl_key'), undef, 'get_shmem returns undef after TTL expiry' );
-    my $ttl_file = File::Spec->catfile( $adb->path('shmem_dir'), 'ttl_key.shm' );
-    ok( !-e $ttl_file, 'Expired file was unlinked by get_shmem' );
+    is( $adb->get_shared('ttl_key'), undef, 'get_shared returns undef after TTL expiry' );
+    my $ttl_file = File::Spec->catfile( $adb->path('shared_dir'), 'ttl_key.shm' );
+    ok( !-e $ttl_file, 'Expired file was unlinked by get_shared' );
 
     # 4. Zero-Fallback & Database Name Validation (No RAM-disk active)
     my $plain_tmp = tempdir( CLEANUP => 1 );
@@ -620,8 +620,8 @@ subtest 'Shared Memory (shmem) Store & Zero-Fallback Validation' => sub {
             path     => { dbase_dir => $plain_tmp }
         );
         is( $plain_db->config('ramdisk_mounted'), 0, 'Unmounted AmberDB has ramdisk_mounted => 0' );
-        is( $plain_db->set_shmem( 'forbidden_key', 'should_not_save' ), undef, 'set_shmem returns undef when unmounted' );
-        is( $plain_db->get_shmem('forbidden_key'), undef, 'get_shmem returns undef when unmounted' );
+        is( $plain_db->set_shared( 'forbidden_key', 'should_not_save' ), undef, 'set_shared returns undef when unmounted' );
+        is( $plain_db->get_shared('forbidden_key'), undef, 'get_shared returns undef when unmounted' );
 
         # Verify zero-fallback: ramdisk_dir and all *_rdir paths are empty string
         is( $plain_db->ramdisk_dir(), '', 'ramdisk_dir is empty string when unmounted' );
@@ -632,11 +632,11 @@ subtest 'Shared Memory (shmem) Store & Zero-Fallback Validation' => sub {
         is( $plain_db->ramdisk_tbl_dir(), '', 'ramdisk_tbl_dir() returns empty string when unmounted' );
         is( $plain_db->ramdisk_schema_dir(), '', 'ramdisk_schema_dir() returns empty string when unmounted' );
         is( $plain_db->ramdisk_path('sample_tbl'), '', 'ramdisk_path returns empty string when unmounted' );
-        ok( !exists $plain_db->{_path}->{shmem_dir}, 'shmem_dir key deleted from _path when unmounted' );
+        ok( !exists $plain_db->{_path}->{shared_dir}, 'shared_dir key deleted from _path when unmounted' );
 
         # Verify zero disk files or fake ramdisk directory created on disk
-        my $unwanted_shm = File::Spec->catdir( $plain_tmp, 'shmem' );
-        ok( !-d $unwanted_shm, 'Zero-fallback: No shmem directory created on disk when unmounted' );
+        my $unwanted_shm = File::Spec->catdir( $plain_tmp, 'shared' );
+        ok( !-d $unwanted_shm, 'Zero-fallback: No shared directory created on disk when unmounted' );
         my $fake_ramdisk = File::Spec->catdir( $plain_tmp, 'ramdisk' );
         ok( !-d $fake_ramdisk, 'Zero-fallback: No fake dbase_dir/ramdisk directory created on disk' );
     }
