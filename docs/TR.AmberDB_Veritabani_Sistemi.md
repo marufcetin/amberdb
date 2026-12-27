@@ -1086,7 +1086,7 @@ AmberDB tabloları, şemaları ve geçici/kalıcı dosyaları, belirlenen `dbsto
 | `dbstore/session/`| RAM-disk bağlı değilken süreç oturum dosyaları (`*.sess`) |
 
 > [!NOTE]
-> **RAM-Disk Dizin Yapısı:** İşletim sisteminde RAM-disk bağlandığında (Windows'ta `R:/amberdb_$dbname`, Linux'ta `/dev/shm/amberdb_$dbname`, macOS'ta `/Volumes/amberdb_$dbname`), RAM-disk kök dizini altında dinamik olarak `table/`, `schema/`, `config/`, `lock/`, `session/` ve `shmem/` alt dizinleri yönetilir. RAM-disk bağlı olmadığında tüm RAM-disk yolları boş dize (`""`) olarak değerlendirilir ve sistem doğrudan kalıcı fiziksel depolama üzerinden çalışır.
+> **RAM-Disk Dizin Yapısı:** İşletim sisteminde RAM-disk bağlandığında (Windows'ta `R:/amberdb_$dbname`, Linux'ta `/dev/shm/amberdb_$dbname`, macOS'ta `/Volumes/amberdb_$dbname`), RAM-disk kök dizini altında dinamik olarak `table/`, `schema/`, `config/`, `lock/`, `session/` ve `shared/` alt dizinleri yönetilir. RAM-disk bağlı olmadığında tüm RAM-disk yolları boş dize (`""`) olarak değerlendirilir ve sistem doğrudan kalıcı fiziksel depolama üzerinden çalışır.
 
 > [!IMPORTANT]
 > **Dizin Yapısı Uyumluluk Notu:** Eski projelerden yükseltme yaparken yapmanız gereken tek fiziksel işlem; veritabanı dizininizdeki `dbstore/scheme/` klasörünün adını **`dbstore/schema/`** olarak yeniden adlandırmaktır. Kod ve API tarafındaki tüm çözümlemeleri motor otomatik olarak yönetir.
