@@ -1086,7 +1086,7 @@ AmberDB tabloları, şemaları ve geçici/kalıcı dosyaları, belirlenen `dbsto
 | `dbstore/session/`| RAM-disk bağlı değilken süreç oturum dosyaları (`*.sess`) |
 
 > [!NOTE]
-> **RAM-Disk Dizin Yapısı:** İşletim sisteminde RAM-disk bağlandığında (Windows'ta `R:/amberdb_$dbname`, Linux'ta `/dev/shm/amberdb_$dbname`, macOS'ta `/Volumes/amberdb_$dbname`), RAM-disk kök dizini altında dinamik olarak `table/`, `schema/`, `config/`, `lock/`, `session/` ve `shared/` alt dizinleri yönetilir. RAM-disk bağlı olmadığında tüm RAM-disk yolları boş dize (`""`) olarak değerlendirilir ve sistem doğrudan kalıcı fiziksel depolama üzerinden çalışır.
+> **RAM-Disk Dizin Yapısı:** İşletim sisteminde RAM-disk bağlandığında (Linux'ta `/dev/shm/amberdb_$dbname`, macOS'ta `/Volumes/amberdb_$dbname`; Windows'ta RAM-disk desteklenmez), RAM-disk kök dizini altında dinamik olarak `table/`, `schema/`, `config/`, `lock/`, `session/` ve `shared/` alt dizinleri yönetilir. RAM-disk bağlı olmadığında tüm RAM-disk yolları boş dize (`""`) olarak değerlendirilir ve sistem doğrudan kalıcı fiziksel depolama üzerinden çalışır.
 
 > [!IMPORTANT]
 > **Dizin Yapısı Uyumluluk Notu:** Eski projelerden yükseltme yaparken yapmanız gereken tek fiziksel işlem; veritabanı dizininizdeki `dbstore/scheme/` klasörünün adını **`dbstore/schema/`** olarak yeniden adlandırmaktır. Kod ve API tarafındaki tüm çözümlemeleri motor otomatik olarak yönetir.
@@ -1636,7 +1636,7 @@ AmberDB, yerel ve şeffaf bir fiziksel RAM-Disk hızlandırma motoruna sahiptir 
 
 ### 13.1 RAM-Disk Hızlandırması Nedir?
 
-Ağ tabanlı önbellek sistemlerinin (Redis veya Memcached gibi) aksine, AmberDB'nin RAM-disk motoru doğrudan işletim sistemi dosya sistemi blok seviyesinde çalışır. Tabloları ve indeksleri doğrudan işletim sistemi seviyesindeki RAM-disk bağlama noktasına (Windows'ta `R:/amberdb_$dbname`, Linux'ta `/dev/shm/amberdb_$dbname`, macOS'ta `/Volumes/amberdb_$dbname`) yönlendirir.
+Ağ tabanlı önbellek sistemlerinin (Redis veya Memcached gibi) aksine, AmberDB'nin RAM-disk motoru doğrudan işletim sistemi dosya sistemi blok seviyesinde çalışır. Tabloları ve indeksleri doğrudan işletim sistemi seviyesindeki RAM-disk bağlama noktasına (Linux'ta `/dev/shm/amberdb_$dbname`, macOS'ta `/Volumes/amberdb_$dbname`; Windows'ta RAM-disk desteklenmez) yönlendirir.
 
 **Temel Mimari Farklar:**
 * **Harici Sunucu ve Süreç Yok:** Ayrı bir Redis/Memcached sunucusu kurma, konfigüre etme, izleme ve ağ portu açma gereksinimi yoktur.

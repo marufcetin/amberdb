@@ -1079,7 +1079,7 @@ AmberDB stores tables, indexes, and schema definitions in dedicated physical dir
 | `dbstore/session/`| Process session token files when RAM-disk is unmounted (`*.sess`) |
 
 > [!NOTE]
-> **RAM-Disk Directory Structure:** When an OS RAM-disk is mounted (e.g. `R:/amberdb_$dbname` on Windows, `/dev/shm/amberdb_$dbname` on Linux, `/Volumes/amberdb_$dbname` on macOS), subdirectories (`table/`, `schema/`, `config/`, `lock/`, `session/`, `shared/`) are dynamically managed under the RAM-disk root. When unmounted, all RAM-disk paths evaluate strictly to empty strings (`""`) and the database operates directly against persistent physical storage.
+> **RAM-Disk Directory Structure:** When an OS RAM-disk is mounted (e.g. `/dev/shm/amberdb_$dbname` on Linux, `/Volumes/amberdb_$dbname` on macOS; Windows RAM-disk is not supported), subdirectories (`table/`, `schema/`, `config/`, `lock/`, `session/`, `shared/`) are dynamically managed under the RAM-disk root. When unmounted, all RAM-disk paths evaluate strictly to empty strings (`""`) and the database operates directly against persistent physical storage.
 
 > [!IMPORTANT]
 > **Directory Structure Compatibility Note:** The only manual action required when upgrading legacy projects is to rename your database directory's `dbstore/scheme/` folder to **`dbstore/schema/`**. All programmatic path resolutions and API calls are automatically handled by the engine.

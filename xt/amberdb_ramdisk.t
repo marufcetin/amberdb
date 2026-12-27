@@ -257,7 +257,7 @@ subtest 'ramdisk_setup helper scripts naming & detection' => sub {
         local $ENV{AMBERDB_TEST_RAMDISK} = 0;
         my $direct_db = AmberDB->new(
             database => 'test',
-            path     => { dbase_dir => $t_root, ramdisk_dir => ($^O eq 'MSWin32' || $^O eq 'msys' || $^O eq 'cygwin') ? 'R:/amberdb_test' : '/dev/shm/amberdb_test' }
+            path     => { dbase_dir => $t_root, ramdisk_dir => '/dev/shm/amberdb_test' }
         );
         my $d_info = $direct_db->ramdisk_setup();
         ok( defined $d_info->{is_mounted}, 'Direct RAM path diagnostics evaluated' );
