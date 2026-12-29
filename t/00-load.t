@@ -9,6 +9,7 @@ my @modules = qw(
     AmberDB::Base
     AmberDB::Base::Connect
     AmberDB::Base::Schema
+    AmberDB::Base::Validator
     AmberDB::Base::Encoder
     AmberDB::Base::Journal
     AmberDB::Base::OS

@@ -237,4 +237,118 @@ subtest '5. Simple Mode Bypasses enc_validate & dec_validate' => sub {
     is( $read[1], "Active", "Simple mode read_id returned field 1" );
 };
 
+# ============================================================
+# 6. AmberDB::Base::Validator flags: none, not_null, auto_date, correct, reject
+# ============================================================
+subtest '6. Validator flags (none, not_null, auto_date, correct, reject)' => sub {
+    my $db_dir = "$tmp_dir/db_validator";
+    mkdir($db_dir);
+    my $adb = AmberDB->new( path => { dbase_dir => $db_dir } );
+
+    ok( $adb->isa('AmberDB::Base::Validator'), 'AmberDB inherits AmberDB::Base::Validator' );
+
+    my $schema = {
+        name         => 'Validator Test',
+        record_index => 1,
+        blocks       => [
+            { id => 'id',      name => 'ID',      type => 'auto_id' },
+            { id => 'title',   name => 'Title',   type => 'text',  valid => 'not_null' },
+            { id => 'qty',     name => 'Qty',     type => 'num',   valid => 'reject' },
+            { id => 'code',    name => 'Code',    type => 'ascii', valid => 'not_null,reject' },
+            { id => 'raw_num', name => 'RawNum',  type => 'num',   valid => 'none' },
+            { id => 'created', name => 'Created', type => 'date',  valid => 'auto_date,not_null,reject' },
+            { id => 'meta',    name => 'Meta',    type => 'hash',  valid => 'reject' },
+        ],
+    };
+    ok( $adb->table_infset( 'val_test', $schema ), 'Created val_test schema' );
+
+    # valid => 'none' bypasses coercion
+    is( $adb->enc_field( { id => 'raw_num', type => 'num', valid => 'none' }, 'keep_me' ), 'keep_me', 'valid=none skips num coercion' );
+
+    # Valid insert (auto_date runs before not_null; raw_num untouched; valid numeric trimmed)
+    my $id = $adb->insert_id( 'val_test', {
+        title   => 'Item 1',
+        qty     => ' 42 ',
+        code    => 'ABC-123',
+        raw_num => 'free_text',
+        created => '',
+        meta    => { a => 1 },
+    } );
+    is( $id, 1, 'valid record inserted' );
+    my $rec = $adb->read_id( 'val_test', 1, { inflate => 1 } );
+    is( $rec->{qty}, 42, 'valid numeric trimmed and cast in reject mode' );
+    like( $rec->{created}, qr/\A\d{4}-\d{2}-\d{2}\z/, 'auto_date filled before not_null check' );
+
+    # not_null rejection on insert_id
+    my $bad_empty = $adb->insert_id( 'val_test', {
+        title   => '   ',
+        qty     => 1,
+        code    => 'OK',
+        raw_num => '',
+        created => '2026-12-28',
+        meta    => {},
+    } );
+    is( $bad_empty, undef, 'not_null rejects whitespace-only title' );
+
+    # reject mode on invalid number
+    my $bad_num = $adb->insert_id( 'val_test', {
+        title   => 'Item 2',
+        qty     => 'not_a_number',
+        code    => 'OK',
+        raw_num => '',
+        created => '2026-12-28',
+        meta    => {},
+    } );
+    is( $bad_num, undef, 'reject mode rejects non-numeric value for num block' );
+
+    # reject mode on non-ASCII string
+    my $bad_ascii = $adb->insert_id( 'val_test', {
+        title   => 'Item 3',
+        qty     => 1,
+        code    => 'Türkçe',
+        raw_num => '',
+        created => '2026-12-28',
+        meta    => {},
+    } );
+    is( $bad_ascii, undef, 'reject mode rejects non-ASCII value for ascii block' );
+
+    # reject mode on invalid date
+    my $bad_date = $adb->insert_id( 'val_test', {
+        title   => 'Item 4',
+        qty     => 1,
+        code    => 'OK',
+        raw_num => '',
+        created => 'not-a-date',
+        meta    => {},
+    } );
+    is( $bad_date, undef, 'reject mode rejects invalid date format' );
+
+    # reject mode on invalid hash
+    my $bad_hash = $adb->insert_id( 'val_test', {
+        title   => 'Item 5',
+        qty     => 1,
+        code    => 'OK',
+        raw_num => '',
+        created => '2026-12-28',
+        meta    => 'not-a-hash',
+    } );
+    is( $bad_hash, undef, 'reject mode rejects non-HASH value for hash block' );
+
+    # reject mode on update_field leaves existing record intact
+    ok( !$adb->update_field( 'val_test', 1, 'qty', 'oops' ), 'update_field rejects invalid num in reject mode' );
+    is( $adb->read_id( 'val_test', 1, { inflate => 1 } )->{qty}, 42, 'rejected update_field left stored value unchanged' );
+
+    # bulk insert_list skips invalid rows and inserts valid rows
+    my $bulk_res = $adb->insert_list(
+        'val_test',
+        { title => 'Bad Bulk', qty => 'xyz', code => 'OK', raw_num => '', created => '2026-12-28', meta => {} },
+        { title => 'Good Bulk', qty => 5, code => 'OK2', raw_num => '', created => '2026-12-28', meta => {} },
+    );
+    is( scalar( keys %$bulk_res ), 1, 'insert_list skips rejected row and inserts valid row' );
+
+    # Verify table only contains the 2 valid records (id 1 and bulk valid row)
+    my @all = $adb->read_all('val_test');
+    is( scalar(@all), 2, 'only valid records persisted' );
+};
+
 done_testing();

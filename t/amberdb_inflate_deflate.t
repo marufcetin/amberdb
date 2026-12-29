@@ -449,4 +449,39 @@ subtest 'Empty results with inflate => 1' => sub {
     );
 };
 
+subtest 'Schema normalization resolves block names in match_block and search_block' => sub {
+    my $named_schema = {
+        name         => "Named Index Schema",
+        record_index => 1,
+        match_block  => [ 'email', 'ROLE', 4 ],
+        search_block => [ 'fullname', [ 'bio', 'other_tbl', 1 ] ],
+        blocks       => [
+            { id => "id",       name => "ID",       type => "auto_id" },
+            { id => "fullname", name => "FullName", type => "text" },
+            { id => "email",    name => "Email",    type => "text" },
+            { id => "role",     name => "Role",     type => "text" },
+            { id => "status",   name => "Status",   type => "num" },
+            { id => "bio",      name => "Bio",      type => "text" },
+        ],
+    };
+    ok( $adb->table_infset( "named_idx_test", $named_schema ), "Created named_idx_test schema" );
+
+    my $info = $adb->table_info("named_idx_test");
+    is_deeply( $info->{match_block},  [ 2, 3, 4 ],            "match_block names resolved to numeric indices" );
+    is_deeply( $info->{search_block}, [ 1, [ 5, 'other_tbl', 1 ] ], "search_block names (scalar & arrayref) resolved to numeric indices" );
+
+    my $id = $adb->insert_id( "named_idx_test", {
+        fullname => "Alice Wonderland",
+        email    => "alice\@example.com",
+        role     => "admin",
+        status   => 1,
+        bio      => "Developer",
+    } );
+    ok( $id >= 1, "Inserted record into named_idx_test" );
+
+    my $found = $adb->fetch_field( "named_idx_test", "email", "alice\@example.com", { inflate => 1 } );
+    is( ref($found), 'ARRAY', "fetch_field returns arrayref" );
+    is( $found->[0]{id}, $id, "fetch_field matches indexed block resolved by name" );
+};
+
 done_testing();

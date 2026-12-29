@@ -42,6 +42,7 @@ lib/AmberDB/Base/OS.pm
 lib/AmberDB/Base/Ramdisk.pm
 lib/AmberDB/Base/Schema.pm
 lib/AmberDB/Base/Transact.pm
+lib/AmberDB/Base/Validator.pm
 lib/AmberDB/Date.pm
 lib/AmberDB/Locale.pm
 lib/AmberDB/Locale/Currency.pm

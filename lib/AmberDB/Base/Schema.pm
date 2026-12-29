@@ -20,220 +20,6 @@ our %INHERITABLE_DBASE_KEYS = map { $_ => 1 } qw(
 );
 
 # =====================================================================
-# SCHEMA FIELD NORMALIZATION, VALIDATION & TYPE CONVERSION
-# =====================================================================
-
-# Normalizes and validates a single field value according to schema block definition.
-# Usage:
-#   my $clean_val = $adb->enc_field($blk_def, $val);
-# ------------------------------------------------
-sub enc_field {
-    my ( $self, $blk, $val ) = @_;
-
-    if ( $blk && ref($blk) eq 'HASH' ) {
-        my $type  = lc( $blk->{type}  // 'text' );
-        my $valid = lc( $blk->{valid} // '' );
-
-        # 1. Type: number / num (integer, float, negative support)
-        if ( $type eq 'num' || $type eq 'number' || $type eq 'numeric' || $type eq 'int' || $type eq 'float' || $type eq 'decimal' ) {
-            if ( defined $val && length("$val") ) {
-                ( my $trimmed = "$val" ) =~ s/^\s+|\s+$//g;
-                if ( $trimmed =~ /^[+-]?[0-9]+(?:\.[0-9]+)?$/ ) {
-                    $val = 0 + $trimmed;
-                }
-                else {
-                    $val = 0;
-                }
-            }
-            else {
-                $val = 0;
-            }
-        }
-        # 2. Type: ascii
-        elsif ( $type eq 'ascii' ) {
-            if ( defined $val && length("$val") ) {
-                $val = $self->to_ascii("$val");
-            }
-            else {
-                $val = '';
-            }
-        }
-        # 3. Type: date
-        elsif ( $type eq 'date' || $type eq 'datetime' || $type eq 'date_short' || $type eq 'date_long' ) {
-            if ( ( !defined $val || $val eq '' ) && $valid =~ /auto_date/ ) {
-                my $y = $self->year;
-                my $m = $self->month;
-                my $d = $self->day;
-                $val = "$y-$m-$d";
-            }
-            else {
-                $val //= '';
-            }
-        }
-        # 4. Type: array / repeat / loop
-        elsif ( $type eq 'array' || $type eq 'list' || $type eq 'repeat' || $type eq 'repeats' || $type eq 'loop' ) {
-            if ( defined $val ) {
-                if ( ref($val) eq 'ARRAY' ) {
-                    # ok
-                }
-                elsif ( ref($val) ) {
-                    $val = [$val];
-                }
-                elsif ( length("$val") ) {
-                    $val = [ split /[,|]/, "$val" ];
-                }
-                else {
-                    $val = [];
-                }
-            }
-            else {
-                $val = [];
-            }
-        }
-        # 5. Type: hash
-        elsif ( $type eq 'hash' || $type eq 'dict' || $type eq 'json' ) {
-            if ( defined $val && ref($val) eq 'HASH' ) {
-                # ok
-            }
-            else {
-                $val = {};
-            }
-        }
-        # 6. Type: text / string
-        elsif ( $type eq 'text' || $type eq 'string' || $type eq 'tinytext' || $type eq 'html' ) {
-            $val //= '';
-        }
-        # 7. Type: binary / base64
-        elsif ( $type eq 'binary' || $type eq 'base64' ) {
-            $val //= '';
-        }
-        # 8. Type: auto_id
-        elsif ( $type eq 'auto_id' || $type eq 'autoid' ) {
-            # auto_id is handled by table_autoid
-        }
-    }
-
-    return $val;
-}
-
-# Normalizes and validates field values according to schema block definitions prior to encoding/writing.
-# Usage:
-#   my @clean_fields = $adb->enc_validate($tableid, \@fields, $has_id);
-# ------------------------------------------------
-sub enc_validate {
-    my ( $self, $tableid, $fields_ref, $has_id ) = @_;
-
-    return wantarray ? () : [] unless defined $fields_ref;
-    my @fields = ( ref($fields_ref) eq 'ARRAY' ) ? @$fields_ref : ($fields_ref);
-    return wantarray ? @fields : \@fields unless @fields;
-
-    # Bypass in simple mode or when no tableid is given
-    return wantarray ? @fields : \@fields
-        if $self->config('use_simple') || !defined $tableid || $tableid eq '';
-
-    my $table_info = $self->table_info($tableid);
-    return wantarray ? @fields : \@fields
-        unless $table_info && ref( $table_info->{blocks} ) eq 'ARRAY' && @{ $table_info->{blocks} };
-
-    my $blocks = $table_info->{blocks};
-    my @cleaned;
-
-    for ( my $i = 0 ; $i < @fields ; $i++ ) {
-        my $blk_idx = $has_id ? $i : ( $i + 1 );
-        my $blk     = $blocks->[$blk_idx];
-        if ( !$blk && $table_info->{repeat_start} && $blk_idx >= $table_info->{repeat_start} ) {
-            $blk = $blocks->[ $table_info->{repeat_start} ] // $blocks->[-1];
-        }
-        push @cleaned, $self->enc_field( $blk, $fields[$i] );
-    }
-
-    return wantarray ? @cleaned : \@cleaned;
-}
-
-# Normalizes and casts a single field value according to schema block definition upon decoding/reading.
-# Usage:
-#   my $decoded_val = $adb->dec_field($blk_def, $val);
-# ------------------------------------------------
-sub dec_field {
-    my ( $self, $blk, $val ) = @_;
-
-    if ( $blk && ref($blk) eq 'HASH' ) {
-        my $type = lc( $blk->{type} // 'text' );
-
-        # 1. Type: number / num -> Ensure numeric scalar (0 + $val)
-        if ( $type eq 'num' || $type eq 'number' || $type eq 'numeric' || $type eq 'int' || $type eq 'float' || $type eq 'decimal' ) {
-            if ( defined $val && length("$val") ) {
-                ( my $trimmed = "$val" ) =~ s/^\s+|\s+$//g;
-                if ( $trimmed =~ /^[+-]?[0-9]+(?:\.[0-9]+)?$/ ) {
-                    $val = 0 + $trimmed;
-                }
-                else {
-                    $val = 0;
-                }
-            }
-            else {
-                $val = 0;
-            }
-        }
-        # 2. Type: array / repeat / loop -> Ensure ARRAY ref
-        elsif ( $type eq 'array' || $type eq 'list' || $type eq 'repeat' || $type eq 'repeats' || $type eq 'loop' ) {
-            if ( !defined $val ) {
-                $val = [];
-            }
-            elsif ( ref($val) ne 'ARRAY' ) {
-                $val = length("$val") ? [ split /[,|]/, "$val" ] : [];
-            }
-        }
-        # 3. Type: hash -> Ensure HASH ref
-        elsif ( $type eq 'hash' || $type eq 'dict' || $type eq 'json' ) {
-            if ( !defined $val || ref($val) ne 'HASH' ) {
-                $val = {};
-            }
-        }
-        # 4. Text / ASCII / Date / Binary
-        else {
-            $val //= '';
-        }
-    }
-
-    return $val;
-}
-
-# Normalizes and casts field values according to schema block definitions upon decoding/reading.
-# Usage:
-#   my @decoded_fields = $adb->dec_validate($tableid, \@fields, $has_id);
-# ------------------------------------------------
-sub dec_validate {
-    my ( $self, $tableid, $fields_ref, $has_id ) = @_;
-
-    return wantarray ? () : [] unless defined $fields_ref;
-    my @fields = ( ref($fields_ref) eq 'ARRAY' ) ? @$fields_ref : ($fields_ref);
-    return wantarray ? @fields : \@fields unless @fields;
-
-    # Bypass in simple mode or when no tableid is given
-    return wantarray ? @fields : \@fields
-        if $self->config('use_simple') || !defined $tableid || $tableid eq '';
-
-    my $table_info = $self->table_info($tableid);
-    return wantarray ? @fields : \@fields
-        unless $table_info && ref( $table_info->{blocks} ) eq 'ARRAY' && @{ $table_info->{blocks} };
-
-    my $blocks = $table_info->{blocks};
-    my @cleaned;
-
-    for ( my $i = 0 ; $i < @fields ; $i++ ) {
-        my $blk_idx = $has_id ? $i : ( $i + 1 );
-        my $blk     = $blocks->[$blk_idx];
-        if ( !$blk && $table_info->{repeat_start} && $blk_idx >= $table_info->{repeat_start} ) {
-            $blk = $blocks->[ $table_info->{repeat_start} ] // $blocks->[-1];
-        }
-        push @cleaned, $self->dec_field( $blk, $fields[$i] );
-    }
-
-    return wantarray ? @cleaned : \@cleaned;
-}
-
-# =====================================================================
 # TABLE SANITIZATION & SCHEMA ARGUMENTS
 # =====================================================================
 
@@ -487,15 +273,23 @@ sub normalize_blocks {
     # ------------------------------------------------------------------------
     if ( exists $schema->{blocks} && ref( $schema->{blocks} ) eq 'ARRAY' && @{ $schema->{blocks} } ) {
         $schema->{_has_schema} = 1;
-        my %b_keys;
+        my ( %b_keys, %b_idx );
         for my $idx ( 0 .. $#{ $schema->{blocks} } ) {
             my $b = $schema->{blocks}->[$idx];
             $b_keys{$idx} = 1;
             if ( ref($b) eq 'HASH' ) {
                 my $name = $b->{name};
                 my $id   = $b->{id};
-                $b_keys{ lc($name) } = 1 if defined $name;
-                $b_keys{ lc($id) }   = 1 if defined $id;
+                if ( defined $name ) {
+                    my $lc_n = lc($name);
+                    $b_keys{$lc_n} = 1;
+                    $b_idx{$lc_n}  = $idx unless exists $b_idx{$lc_n};
+                }
+                if ( defined $id ) {
+                    my $lc_i = lc($id);
+                    $b_keys{$lc_i} = 1;
+                    $b_idx{$lc_i}  = $idx;
+                }
 
                 # Plural and singular aliases for repeating blocks
                 if ( defined $name ) {
@@ -511,6 +305,32 @@ sub normalize_blocks {
         $b_keys{repeat}  = 1 if $schema->{repeat_start};
         $b_keys{repeats} = 1 if $schema->{repeat_start};
         $schema->{_block_keys} = \%b_keys;
+
+        # Resolve block names/ids in match_block and search_block to numeric indices once
+        if ( exists $schema->{match_block} && ref( $schema->{match_block} ) eq 'ARRAY' ) {
+            $schema->{match_block} = [
+                map {
+                    ( !ref($_) && defined $_ && $_ !~ /\A\d+\z/ && exists $b_idx{ lc($_) } )
+                      ? $b_idx{ lc($_) }
+                      : $_
+                } @{ $schema->{match_block} }
+            ];
+        }
+        if ( exists $schema->{search_block} && ref( $schema->{search_block} ) eq 'ARRAY' ) {
+            $schema->{search_block} = [
+                map {
+                    if ( ref($_) eq 'ARRAY' && @$_ && defined $_->[0] && $_->[0] !~ /\A\d+\z/ && exists $b_idx{ lc( $_->[0] ) } ) {
+                        [ $b_idx{ lc( $_->[0] ) }, @{$_}[ 1 .. $#$_ ] ];
+                    }
+                    elsif ( !ref($_) && defined $_ && $_ !~ /\A\d+\z/ && exists $b_idx{ lc($_) } ) {
+                        $b_idx{ lc($_) };
+                    }
+                    else {
+                        $_;
+                    }
+                } @{ $schema->{search_block} }
+            ];
+        }
     }
     else {
         $schema->{_has_schema} = 0;
@@ -1038,9 +858,15 @@ sub table_infset {
             next if $seen{ $blok->{id} }++;
             $table_str .= "\t\t{ id => \"$blok->{id}\",";
             $table_str .= " name => \"$blok->{name}\",";
-            $blok->{type}  and $table_str .= " type  => \"$blok->{type}\",";
-            $blok->{input} and $table_str .= " input => \"$blok->{input}\",";
-            $blok->{valid} and $table_str .= " valid => \"$blok->{valid}\",";
+            $blok->{type} and $table_str .= " type  => \"$blok->{type}\",";
+            if ( defined $blok->{input} && length $blok->{input} && lc( $blok->{input} ) ne 'text' ) {
+                $table_str .= " input => \"$blok->{input}\",";
+            }
+            my $v_str = ( ref( $blok->{valid} ) eq 'ARRAY' ) ? join( ',', grep { defined && length && lc($_) ne 'none' } @{ $blok->{valid} } ) : ( $blok->{valid} // '' );
+            $v_str =~ s/\s+//g;
+            if ( length $v_str && lc($v_str) ne 'none' ) {
+                $table_str .= " valid => \"$v_str\",";
+            }
             if ( ref( $blok->{rdbm} ) eq 'HASH' && $blok->{rdbm}{table} ) {
                 my $disp = $blok->{rdbm}{display} || 0;
                 $table_str .= 

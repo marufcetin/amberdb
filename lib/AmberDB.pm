@@ -10,6 +10,7 @@ use parent qw(
     AmberDB::Base
     AmberDB::Base::Connect
     AmberDB::Base::Schema
+    AmberDB::Base::Validator
     AmberDB::Base::Encoder
     AmberDB::Base::Journal
     AmberDB::Base::OS
@@ -318,6 +319,11 @@ sub insert_id {
 
     # Validate and normalize field values according to schema blocks
     @record = $self->enc_validate( $tableid, \@record );
+    unless (@record) {
+        $self->table_close($target_file);
+        unless ($is_txn) { $self->flock_close( $tableid, $rid ); }
+        return;
+    }
 
     # Validate unique constraints across blocks
     my ( $unq_ok, $unq_err ) = $self->unique_check( $table_path, $table_info, $rid, \@record );
@@ -510,6 +516,7 @@ sub insert_list {
 
         my ( $rid, @fields ) = @$record;
         @fields = $self->enc_validate( $tableid, \@fields );
+        @fields or next;
 
         if ($has_unique) {
             my ( $unq_ok, $unq_err ) = $self->unique_check( $table_path, $table_info, $rid, \@fields );
@@ -726,6 +733,12 @@ sub update_id {
 
     # Validate and normalize field values according to schema blocks
     @record = $self->enc_validate( $tableid, \@record );
+    unless (@record) {
+        $self->table_close($file_path) unless ( $is_async_write || $use_ramdisk == 3 );
+        $self->table_close($ram_file) if ( $use_ramdisk == 3 && $ram_file );
+        unless ($is_txn) { $self->flock_close( $tableid, $rid ); }
+        return;
+    }
 
     # Validate unique constraints across blocks
     my ( $unq_ok, $unq_err ) = $self->unique_check( $table_path, $table_info, $rid, \@record );
@@ -855,7 +868,15 @@ sub update_list {
     my $ram_file       = $ramdisk_path ? "$ramdisk_path.$self->{db_ext}" : undef;
     my $target_file    = ( $is_async_write && $ram_file ) ? $ram_file : $file_path;
 
-    my $has_unique = ( $table_info->{valid} && grep { /unique/i } values %{ $table_info->{valid} } ) ? 1 : 0;
+    my $has_unique = 0;
+    if ( ref( $table_info->{blocks} ) eq 'ARRAY' ) {
+        for my $b ( @{ $table_info->{blocks} } ) {
+            if ( ref($b) eq 'HASH' && defined $b->{valid} && $b->{valid} =~ /unique/i ) {
+                $has_unique = 1;
+                last;
+            }
+        }
+    }
     my $has_repeat = ( $table_info->{repeat_start} && ( $table_info->{repeat_field} || $table_info->{repeat_ids} || ( defined $table_info->{repeat_search} && $table_info->{repeat_search} ne '' ) ) ) ? 1 : 0;
 
     my ( @valid_inputs, @input_rids );
@@ -892,6 +913,7 @@ sub update_list {
         }
 
         @data = $self->enc_validate( $tableid, \@data );
+        @data or next;
 
         if ($has_unique) {
             my ( $unq_ok, $unq_err ) = $self->unique_check( $table_path, $table_info, $rid, \@data );
@@ -1130,15 +1152,10 @@ sub update_field {
             $blk_idx = 0 + $blk_idx;
         }
 
-        # Normalize input value according to the schema block definition via enc_field
-        my $target_blk;
+        # Resolve block index (numeric or schema field name)
         if ( $table_info && ref( $table_info->{blocks} ) eq 'ARRAY' ) {
-            $target_blk = $table_info->{blocks}->[$blk_idx];
-            if ( !$target_blk && $rep_start && $blk_idx >= $rep_start ) {
-                $target_blk = $table_info->{blocks}->[$rep_start] // $table_info->{blocks}->[-1];
-            }
+            $blk_idx = 0 + $blk_idx;
         }
-        $new_val = $self->enc_field( $target_blk, $new_val );
     }
 
     # Primary key ID (block 0) cannot be modified via update_field
@@ -1150,16 +1167,6 @@ sub update_field {
     }
 
     my $cur_val = ( $blk_idx < @old_rec ) ? $old_rec[$blk_idx] : undef;
-
-    # Diff check: return early if scalar value is unchanged
-    if ( !ref($cur_val) && !ref($new_val) ) {
-        if ( ( !defined $cur_val && !defined $new_val )
-          || ( defined $cur_val && defined $new_val && "$cur_val" eq "$new_val" ) ) {
-            $self->table_close($file_path);
-            unless ($is_txn) { $self->flock_close( $tableid, $rid ); }
-            return 1;
-        }
-    }
 
     my @new_rec = @old_rec;
     while ( @new_rec <= $blk_idx ) {
@@ -1174,7 +1181,23 @@ sub update_field {
 
     my ( $rid_norm, @fields_norm ) = @new_rec;
     @fields_norm = $self->enc_validate( $tableid, \@fields_norm );
+    unless (@fields_norm) {
+        $self->table_close($file_path);
+        unless ($is_txn) { $self->flock_close( $tableid, $rid ); }
+        return;
+    }
     @new_rec = ( $rid, @fields_norm );
+
+    # Diff check after validation/normalization: return early if scalar value is unchanged
+    my $norm_val = ( $blk_idx < @new_rec ) ? $new_rec[$blk_idx] : undef;
+    if ( !ref($cur_val) && !ref($norm_val) ) {
+        if ( ( !defined $cur_val && !defined $norm_val )
+          || ( defined $cur_val && defined $norm_val && "$cur_val" eq "$norm_val" ) ) {
+            $self->table_close($file_path);
+            unless ($is_txn) { $self->flock_close( $tableid, $rid ); }
+            return 1;
+        }
+    }
 
     my ( $unq_ok, $unq_err ) = $self->unique_check( $table_path, $table_info, $rid, \@fields_norm );
     if ( !$unq_ok ) {
@@ -1327,6 +1350,11 @@ sub insert_field {
 
     my ( $rid_norm, @fields_norm ) = @new_rec;
     @fields_norm = $self->enc_validate( $tableid, \@fields_norm );
+    unless (@fields_norm) {
+        $self->table_close($file_path);
+        unless ($is_txn) { $self->flock_close( $tableid, $rid ); }
+        return;
+    }
     @new_rec = ( $rid, @fields_norm );
 
     my $raw_val = $self->db_encode(@fields_norm);
@@ -1472,6 +1500,11 @@ sub delete_field {
 
     my ( $rid_norm, @fields_norm ) = @new_rec;
     @fields_norm = $self->enc_validate( $tableid, \@fields_norm );
+    unless (@fields_norm) {
+        $self->table_close($file_path);
+        unless ($is_txn) { $self->flock_close( $tableid, $rid ); }
+        return;
+    }
     @new_rec = ( $rid, @fields_norm );
 
     my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // 0 ) : 0;
@@ -2308,13 +2341,13 @@ sub deflate {
                 $val = $rec->{ID};
             }
 
-            # If $val is a resolved RDBM hash: { 532 => "Ahmet", 564 => "Maruf" }
-            # convert back to foreign ID(s)
-            if ( ref($val) eq 'HASH' ) {
+            # Preserve native hash/dict/json blocks; only flatten RDBM lookup hashes to foreign IDs
+            my $blk_type = ref($blk_def) eq 'HASH' ? lc( $blk_def->{type} // '' ) : '';
+            if ( ref($val) eq 'HASH' && $blk_type !~ /\A(?:hash|dict|json)\z/ ) {
                 my @sub_keys = sort { ( $a =~ /^\d+$/ && $b =~ /^\d+$/ ) ? $a <=> $b : $a cmp $b } keys %$val;
                 $val = join( ",", @sub_keys );
             }
-            elsif ( ref($val) eq 'ARRAY' ) {
+            elsif ( ref($val) eq 'ARRAY' && $blk_type !~ /\A(?:array|list|repeat|repeats|loop)\z/ ) {
                 $val = join( ",", @$val );
             }
 
